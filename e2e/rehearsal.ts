@@ -43,7 +43,12 @@ test("rehearsal: a whole night on the real site", async ({ browser, baseURL }) =
     await host.getByRole("button", { name: "Mark first and second" }).click();
     await expect(tv.getByText(`Team ${first} wins the mission`)).toBeVisible();
   };
-  const teamsNow = async () => (await game.hostState()).teams as { name: string; members: { name: string }[] }[];
+  /** The dealt teams, once the deal has landed on the server (a tap resolves before its action does). */
+  const teamsNow = async () => {
+    type Team = { name: string; members: { name: string }[] };
+    await expect.poll(async () => ((await game.hostState()).teams as Team[]).length, { timeout: 15_000 }).toBeGreaterThan(0);
+    return (await game.hostState()).teams as Team[];
+  };
 
   try {
     await game.dealAndLook();
