@@ -1,67 +1,84 @@
 "use client";
 import { useState } from "react";
 import { post } from "@/lib/client";
+import { slugify } from "@/lib/engine";
 
 /**
- * A host or TV device that has no session for this game: paste the host link or the TV link to
- * sign in. `game` is the slug in the address bar; `signedInTo` says this device holds another game.
+ * A device that has no host session for this game: type the host PIN to sign in. `game` is the
+ * slug in the address bar; without one (the /host door) the form asks for the game's address too.
+ * `signedInTo` says this device holds another game's host session.
  */
-export function HostSignIn({
-  title, role, onDone, game, signedInTo,
-}: { title: string; role: "host" | "tv"; onDone: (id: string) => void; game?: string; signedInTo?: string }) {
-  const [key, setKey] = useState("");
+export function HostSignIn({ title, onDone, game, signedInTo }: { title: string; onDone: (id: string) => void; game?: string; signedInTo?: string }) {
+  const [address, setAddress] = useState(game ?? "");
+  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const linkName = role === "tv" ? "TV link" : "host link";
+  const slug = slugify(address);
   return (
     <main className="signin">
       <div className="candle" aria-hidden />
       <p className="eyebrow">Traitors</p>
       <h1>{title}</h1>
-      {signedInTo ? (
-        <p className="muted">
-          This device is signed in to another game ({signedInTo}). Paste this game&apos;s {linkName} to switch.
-        </p>
-      ) : (
-        <p className="muted">
-          {game ? `Paste the ${linkName} for “${game}”.` : `Paste your ${linkName} to open your game here.`}
-          {role === "host" ? " It's the link you saved when you created the game." : " The host has it on their screen, under Links."}
-        </p>
-      )}
+      <p className="muted">
+        {signedInTo
+          ? `This device is signed in to another game (${signedInTo}). Enter this game's host PIN to switch.`
+          : "Enter the host PIN. It was shown when the game was created, and it's under Links on any host screen that's signed in."}
+      </p>
       <form
         className="stack"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!key.trim() || busy) return;
+          if (!slug || !pin.trim() || busy) return;
           setBusy(true);
-          const r = (await post("/api/host/login", { key })) as { ok: boolean; error?: string; id?: string; role?: string };
+          const r = (await post("/api/host/login", { game: slug, pin })) as { ok: boolean; error?: string; id?: string };
           setBusy(false);
           if (!r.ok) return setError(r.error ?? "That didn't work.");
-          if (game && r.id !== game) return setError(`That link opens a different game (${r.id}).`);
-          if (role === "host" && r.role !== "host") return setError("That's a TV link. The host screen needs the host link.");
-          onDone(r.id ?? "");
+          onDone(r.id ?? slug);
         }}
       >
+        {!game && (
+          <div>
+            <label className="lbl" htmlFor="host-game">
+              Game address
+            </label>
+            <div className="row">
+              <span className="muted">traitors.mithani.site/</span>
+              <input
+                id="host-game"
+                name="game"
+                className="field grow"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="maya"
+                value={address}
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  setError(null);
+                }}
+                autoFocus
+              />
+            </div>
+          </div>
+        )}
         <div>
-          <label className="lbl" htmlFor="host-key">
-            {role === "tv" ? "TV link" : "Host link"}
+          <label className="lbl" htmlFor="host-pin">
+            Host PIN
           </label>
           <input
-            id="host-key"
-            name="key"
+            id="host-pin"
+            name="pin"
             className="field"
             type="text"
-            inputMode="url"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            placeholder={role === "tv" ? "https://…/t/…" : "https://…/h/…"}
-            value={key}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="483 920"
+            value={pin}
             onChange={(e) => {
-              setKey(e.target.value);
+              setPin(e.target.value);
               setError(null);
             }}
-            autoFocus
+            autoFocus={!!game}
           />
         </div>
         {error && (
@@ -69,8 +86,8 @@ export function HostSignIn({
             {error}
           </p>
         )}
-        <button className="btn primary big block" disabled={busy || !key.trim()}>
-          {busy ? "Opening…" : "Open"}
+        <button className="btn primary big block" disabled={busy || !slug || pin.replace(/\D/g, "").length < 6}>
+          {busy ? "Opening…" : "Open the host screen"}
         </button>
       </form>
       <p className="muted" style={{ marginTop: 24 }}>

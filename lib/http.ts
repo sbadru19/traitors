@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { GameError } from "./engine";
 import { SignedOut } from "./service";
-import { HOST_COOKIE, PLAYER_COOKIE, TV_COOKIE, verify } from "./session";
+import { HOST_COOKIE, PLAYER_COOKIE, verify } from "./session";
 
 export const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -42,13 +42,6 @@ export function hostFrom(read: ReadCookie): { g: string } | null {
   const s = verify<{ host: number; g: string }>(read(HOST_COOKIE));
   return s?.host === 1 && typeof s.g === "string" ? { g: s.g } : null;
 }
-/** The TV's state route: a TV token in the TV cookie, or a host token in the host cookie. */
-export function tvFrom(read: ReadCookie): { g: string } | null {
-  const h = hostFrom(read);
-  if (h) return h;
-  const s = verify<{ tv: number; g: string }>(read(TV_COOKIE));
-  return s?.tv === 1 && typeof s.g === "string" ? { g: s.g } : null;
-}
 
 const jar = async (): Promise<ReadCookie> => {
   const c = await cookies();
@@ -56,7 +49,6 @@ const jar = async (): Promise<ReadCookie> => {
 };
 export const playerSession = async () => playerFrom(await jar());
 export const hostSession = async () => hostFrom(await jar());
-export const tvSession = async () => tvFrom(await jar());
 
 /** Same-origin check for state-changing requests. */
 export async function sameOrigin() {

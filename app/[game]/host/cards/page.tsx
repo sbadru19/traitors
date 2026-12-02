@@ -21,9 +21,9 @@ export default function Cards() {
   const [host, setHost] = useState("");
   useEffect(() => setHost(window.location.host), []);
 
-  if (status === "signed-out") return <HostSignIn title="Cards" role="host" game={slug} onDone={() => refresh()} />;
+  if (status === "signed-out") return <HostSignIn title="Cards" game={slug} onDone={() => refresh()} />;
   const v = data?.view;
-  if (v && v.id !== slug) return <HostSignIn title="Cards" role="host" game={slug} signedInTo={v.id} onDone={() => refresh()} />;
+  if (v && v.id !== slug) return <HostSignIn title="Cards" game={slug} signedInTo={v.id} onDone={() => refresh()} />;
   if (!v) {
     return (
       <main className={s.wrap}>

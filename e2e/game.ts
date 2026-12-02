@@ -69,10 +69,9 @@ export class Game {
     private phones: Browser = browser,
   ) {}
 
-  /** The game's slug, its host link, and its TV link, from the one request that created it. */
+  /** The game's slug and host PIN, from the one request that created it. */
   slug = "";
-  hostLink = "";
-  tvLink = "";
+  pin = "";
 
   /** A fresh game with 20 guests signed in, the TV on the lobby, and roles not yet dealt. */
   static async open(browser: Browser, baseURL: string, settings: Partial<Settings> = {}) {
@@ -122,10 +121,9 @@ export class Game {
       headers: { origin: this.baseURL },
     });
     expect(r.ok(), await r.text()).toBe(true);
-    const made = (await r.json()) as { id: string; host: string; tv: string };
+    const made = (await r.json()) as { id: string; pin: string };
     this.slug = made.id;
-    this.hostLink = made.host;
-    this.tvLink = made.tv;
+    this.pin = made.pin;
     await this.host.goto(`/${this.slug}/host`);
     await expect(this.host.getByRole("heading", { name: "Codes" })).toBeVisible();
     const v = await this.hostState();
@@ -178,12 +176,11 @@ export class Game {
 
   /* ---------------- TV ---------------- */
 
-  /** The TV signs in with its link, which lands it on the game's TV page. */
+  /** The TV needs no sign-in: it opens the game's TV page by address. */
   async openTv() {
     this.tvCtx = await this.newContext(TV);
     this.tv = await this.tvCtx.newPage();
-    await this.tv.goto(this.tvLink);
-    await expect(this.tv).toHaveURL(new RegExp(`/${this.slug}/tv$`));
+    await this.tv.goto(`/${this.slug}/tv`);
     await expect(this.tv.getByRole("img", { name: "QR code to join the game" })).toBeVisible();
     await expect(this.tv.getByText(/^\d+ of \d+ in$/)).toHaveText(`0 of ${NAMES.length} in`);
   }

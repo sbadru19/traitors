@@ -172,9 +172,8 @@ export interface SideState {
 export interface GameState {
   /** The game's slug: its URL and its storage prefix. */
   id: string;
-  /** Secret keys. The host link carries hostKey, the TV link tvKey. Never in a view. */
-  hostKey: string;
-  tvKey: string;
+  /** The six-digit host PIN. Typed at /<slug>/host to sign a device in as host. Host view only. */
+  hostPin: string;
   phase: Phase;
   settings: Settings;
   players: Player[];

@@ -44,8 +44,9 @@ export async function pollMe(svc: Service, s: { g: string; p: string; s?: number
 }
 
 /**
- * GET /api/host/state and /api/tv/state for one game. The version is read before the load and
- * returned as read. `none` means the game is gone: it expired, or the host closed it.
+ * GET /api/host/state (the host's own game) and /api/tv/state?g= (any game: the TV view holds
+ * nothing secret). The version is read before the load and returned as read. `none` means the
+ * game is gone: it expired, or the host closed it.
  */
 export async function pollScreen(svc: Service, gid: string, kind: "host" | "tv", known: string, now = Date.now()): Promise<PollResult> {
   let [v, due] = await svc.screenVersions(gid);

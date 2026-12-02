@@ -6,8 +6,8 @@ The hosted copy runs at [traitors.mithani.site](https://traitors.mithani.site). 
 
 ## How a night works
 
-1. **Create a game.** The setup wizard asks for the game's name and address, the guest names, which missions to offer, which secret missions the Traitors get, the trivia categories, and the rules. It hands back a **host link** and a **TV link**. The host link is the only way into the host screen, so save it.
-2. **Get everyone in.** Every guest gets a five-character code. Text each guest their line, or print the join cards. Guests enter the code at the game's address, which the TV shows with a QR code.
+1. **Create a game.** The setup wizard asks for the game's name and address, the guest names, which missions to offer, which secret missions the Traitors get, the trivia categories, and the rules. It hands back a **host PIN**: the host screen lives at `/<name>/host` and the PIN opens it on any phone. The TV lives at `/<name>/tv` and needs no sign-in.
+2. **Get everyone in.** Every guest gets a five-character code. The TV lobby shows each name with its code until that guest is in, so the room signs in off the big screen; the host can also text each guest their code, or print cards.
 3. **Play.** The host screen has a script to read aloud, one big button for whatever comes next, and Undo. The TV shows only what the room may see. Phones hold everything secret: roles, votes, night choices, Shields, the Dagger, and the Traitors' notes.
 4. **Done.** Start a second game with the same guests and codes, or close the game. Games close on their own a week after the host's last action.
 

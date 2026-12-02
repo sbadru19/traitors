@@ -6,7 +6,6 @@ import { relayFor } from "@/lib/packs";
 import { listNames, usePoll, useServerNow } from "@/lib/client";
 import type { TvView } from "@/lib/views";
 import { useParams } from "next/navigation";
-import { HostSignIn } from "../../HostSignIn";
 import { Atmosphere, type Weather } from "./Atmosphere";
 import { burst, rectOf, stillness } from "./atmo";
 import { Candle, Candles, LockCandles, Medallion, SealCrack, SealWhole, ShieldMark, Turret, TvClock } from "./decor";
@@ -22,7 +21,7 @@ function narration(v: TvView): string {
   const banished = v.rt.banished;
   switch (v.stage) {
     case "lobby":
-      return "Find your text, tap the link, and take your seat.";
+      return "Find your name on the screen, enter your code on your phone, and take your seat.";
     case "reveal":
       return LINES.welcome();
     case "welcome":
@@ -96,9 +95,7 @@ function weatherOf(v: TvView): Weather {
 
 export default function Tv() {
   const { game: slug } = useParams<{ game: string }>();
-  const { data, status, refresh } = usePoll<Resp>("/api/tv/state", 2000);
-  if (status === "signed-out") return <HostSignIn title="The TV" role="tv" game={slug} onDone={() => refresh()} />;
-  if (data?.view && data.view.id !== slug) return <HostSignIn title="The TV" role="tv" game={slug} signedInTo={data.view.id} onDone={() => refresh()} />;
+  const { data, status } = usePoll<Resp>(`/api/tv/state?g=${encodeURIComponent(slug)}`, 2000);
   if (!data)
     return (
       <main className={s.loading}>
@@ -280,7 +277,7 @@ function Lobby({ v }: { v: TvView }) {
         <div className={s.qrRow}>
           {qr && <img src={qr} alt="QR code to join the game" className={s.qr} />}
           <div>
-            <p className={s.sub}>Lost your code? Ask the host, then go to</p>
+            <p className={s.sub}>Find your name and code, then go to</p>
             <p className={s.link}>{url}</p>
           </div>
         </div>
@@ -288,10 +285,11 @@ function Lobby({ v }: { v: TvView }) {
           <Tally n={joined.length} /> of {v.players.length} in
         </p>
       </div>
-      <ul className={s.nameGrid}>
-        {joined.map((p) => (
-          <li key={p.id} className={s.nameCard}>
-            {p.name}
+      <ul className={s.nameGrid} aria-label="Guests and their codes">
+        {(v.roll ?? joined.map((p) => ({ id: p.id, name: p.name, code: null as string | null, joined: true }))).map((p) => (
+          <li key={p.id} className={`${s.nameCard} ${p.joined ? s.nameIn : s.nameOut}`}>
+            <span>{p.name}</span>
+            {p.joined ? <span className={s.nameTick} aria-label="in">✓</span> : <span className={s.nameCode}>{p.code}</span>}
           </li>
         ))}
       </ul>

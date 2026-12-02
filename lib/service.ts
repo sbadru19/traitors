@@ -3,6 +3,7 @@ import {
   SLUG_RE, slugify, triviaDue, validatePlayer,
 } from "./engine";
 import { getStore, type Store } from "./store";
+import { keysMatch } from "./session";
 import { emptySubs, type GameState, type HostAction, type PlayerAction, type Settings, type Subs } from "./types";
 
 const K = {
@@ -31,12 +32,9 @@ const K = {
   due: (g: string) => `due:${g}`,
   /** Every guest code in every live game, to the game it belongs to. Codes are unique across games. */
   code: (c: string) => `code:${c}`,
-  /** The host link's and the TV link's secret, to the game. */
-  hostKey: (k: string) => `hk:${k}`,
-  tvKey: (k: string) => `tk:${k}`,
 };
 
-/** A game lives a week past its last host action; its links and codes a little longer, so a lobby set up early still opens. */
+/** A game lives a week past its last host action; its codes a little longer, so a lobby set up early still opens. */
 export const GAME_TTL_S = 7 * 24 * 3600;
 export const LINK_TTL_S = 14 * 24 * 3600;
 
@@ -106,13 +104,10 @@ export class Service {
     return (await this.s.get(K.state(gid))) !== null;
   }
 
-  /** The game a host key opens, or null. */
-  async gameForHostKey(key: string) {
-    return key ? this.s.get(K.hostKey(key)) : null;
-  }
-  /** The game a TV key opens, or null. */
-  async gameForTvKey(key: string) {
-    return key ? this.s.get(K.tvKey(key)) : null;
+  /** True when `pin` is this game's host PIN. A missing game matches nothing. */
+  async pinMatches(gid: string, pin: string) {
+    const g = await this.loadState(gid);
+    return !!g && keysMatch(pin, g.hostPin);
   }
 
   /** `forPid` adds that guest's own notepad; host, TV and action loads never pass it. */
@@ -169,11 +164,10 @@ export class Service {
   /** The keys a game lives in day to day. Each host action pushes their expiry out another week. */
   private coreKeys(g: GameState) {
     const id = g.id;
-    return [K.state(id), K.ver(id), K.chatver(id), K.codes(id), K.seen(id), K.joined(id), K.chat(id), K.ghost(id), K.history(id), K.hostKey(g.hostKey), K.tvKey(g.tvKey)];
+    return [K.state(id), K.ver(id), K.chatver(id), K.codes(id), K.seen(id), K.joined(id), K.chat(id), K.ghost(id), K.history(id)];
   }
   private async touch(g: GameState) {
     await Promise.all(this.coreKeys(g).map((k) => this.s.expire(k, GAME_TTL_S)));
-    await Promise.all([this.s.expire(K.hostKey(g.hostKey), LINK_TTL_S), this.s.expire(K.tvKey(g.tvKey), LINK_TTL_S)]);
   }
 
   /**
@@ -222,8 +216,8 @@ export class Service {
   }
 
   /**
-   * A new game under a free slug, with its host and TV keys. A repeat within 15 s with the same
-   * names and slug (a double tap) returns the lobby just created instead of failing as taken.
+   * A new game under a free slug, with its host PIN. A repeat within 15 s with the same names and
+   * slug (a double tap) returns the lobby just created instead of failing as taken.
    */
   async createGame(input: NewGame, rng = cryptoRng, now = Date.now()) {
     const gid = Service.checkSlug(input.slug);
@@ -242,8 +236,6 @@ export class Service {
       g.createdAt = now;
       await this.claimCodes(g, rng);
       await this.saveState(g);
-      await this.s.set(K.hostKey(g.hostKey), gid);
-      await this.s.set(K.tvKey(g.tvKey), gid);
       await this.bump(gid);
       await this.touch(g);
       return g;
@@ -251,7 +243,7 @@ export class Service {
   }
 
   /**
-   * Start over: the same slug, keys, and settings, new codes for `names`, nothing else kept.
+   * Start over: the same slug, PIN, and settings, new codes for `names`, nothing else kept.
    * Phones on the old codes are signed out. Runs under the game's lock.
    */
   async resetGame(gid: string, names: string[], rng = cryptoRng, now = Date.now(), expectV?: string) {
@@ -261,8 +253,7 @@ export class Service {
       if (expectV !== undefined && expectV !== revOf(prev)) throw new GameError(BEHIND);
       await this.clearAll(prev);
       const g = newGame(gid, names, rng);
-      g.hostKey = prev.hostKey;
-      g.tvKey = prev.tvKey;
+      g.hostPin = prev.hostPin;
       g.settings = { ...prev.settings };
       g.createdAt = now;
       g.rev = (prev.rev ?? 0) + 1;
@@ -274,7 +265,7 @@ export class Service {
     });
   }
 
-  /** Closes a game for good: every key for it goes, its codes and links stop working, and its slug is free. */
+  /** Closes a game for good: every key for it goes, its codes and PIN stop working, and its slug is free. */
   async deleteGame(gid: string) {
     return this.withLock(gid, async () => {
       const prev = await this.loadState(gid);
@@ -386,8 +377,7 @@ export class Service {
     const raw = parse<GameState | null>(await this.s.rpop(K.history(cur.id)), null);
     if (!raw) throw new GameError("Nothing to undo.");
     const prev = migrate(raw);
-    prev.hostKey = cur.hostKey;
-    prev.tvKey = cur.tvKey;
+    prev.hostPin = cur.hostPin;
     // A guest the host signed out stays out: off the lobby list, or gone from the game.
     const removed = cur.removed ?? [];
     prev.players = prev.players.filter((p) => !removed.some((r) => r.id === p.id));

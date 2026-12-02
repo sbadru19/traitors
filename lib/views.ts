@@ -309,8 +309,8 @@ export function hostView(g: GameState, subs: Subs) {
     rev: `${g.id}:${g.rev ?? 0}`,
     /** The game's slug: its address is /<id>, the TV /<id>/tv, the host /<id>/host. */
     id: g.id,
-    /** Host only: the secret links that sign a device in as host or as the TV. */
-    links: { host: `/h/${g.hostKey}`, tv: `/t/${g.tvKey}` },
+    /** Host only: where the host and TV screens live, and the PIN that opens the host screen. */
+    links: { host: `/${g.id}/host`, tv: `/${g.id}/tv`, pin: g.hostPin },
     /** The missions this game offers, in order. */
     missions: missionsFor(g.settings).map((m) => ({ id: m.id, name: m.name })),
     phase: g.phase, step: g.step, round: g.round, settings: g.settings,
@@ -403,6 +403,11 @@ export function tvView(g: GameState, subs: Subs) {
   return {
     ...rest,
     players: players.map(({ code: _c, ...p }) => p),
+    /**
+     * The lobby's roll call: every guest's code on the TV until that guest is in, so the room can
+     * sign in off the big screen. Gone once the roles are dealt.
+     */
+    roll: g.phase === "lobby" ? players.map((p) => ({ id: p.id, name: p.name, code: p.joined ? null : p.code, joined: p.joined })) : null,
     rt: { ...rtPublic, voterCount: voters.length, votedCount: voted.length },
     night: night ? { done: night.done.length, total: night.total } : null,
     fire: fire ? { voted: fire.voted.length, total: fire.total } : null,

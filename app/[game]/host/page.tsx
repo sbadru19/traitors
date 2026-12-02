@@ -149,9 +149,9 @@ export default function Host() {
     [refresh, toast, router],
   );
 
-  if (status === "signed-out") return <HostSignIn title="Host" role="host" game={slug} onDone={() => refresh()} />;
-  // This device holds another game's host session: it needs this game's link to switch.
-  if (data?.view && data.view.id !== slug) return <HostSignIn title="Host" role="host" game={slug} signedInTo={data.view.id} onDone={() => refresh()} />;
+  if (status === "signed-out") return <HostSignIn title="Host" game={slug} onDone={() => refresh()} />;
+  // This device holds another game's host session: it needs this game's PIN to switch.
+  if (data?.view && data.view.id !== slug) return <HostSignIn title="Host" game={slug} signedInTo={data.view.id} onDone={() => refresh()} />;
   if (!data)
     return (
       <main className={s.loading}>
@@ -305,7 +305,7 @@ function Ended() {
   );
 }
 
-/** The host link and the TV link. The host link is the only way back into this screen from another device. */
+/** Where the host screen and the TV live, and the PIN that opens the host screen on another device. */
 function Links({ v, toast, collapsed }: { v: HostView; toast: (m: string, k?: "error" | "info") => void; collapsed?: boolean }) {
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
@@ -317,30 +317,34 @@ function Links({ v, toast, collapsed }: { v: HostView; toast: (m: string, k?: "e
       toast("Couldn't copy. Press and hold the link to copy it instead.");
     }
   }
-  const host = origin + v.links.host;
-  const tv = origin + v.links.tv;
-  const guests = `${origin}/${v.id}`;
+  const bare = origin.replace(/^https?:\/\//, "");
+  const host = `${bare}${v.links.host}`;
+  const tv = `${bare}${v.links.tv}`;
+  const guests = `${bare}/${v.id}`;
+  const pin = `${v.links.pin.slice(0, 3)} ${v.links.pin.slice(3)}`;
   const body = (
     <div className={s.sub}>
-      <p className="lbl">Host link (keep it private)</p>
-      <p className={s.codeText}>{host}</p>
+      <p className="lbl">Host screen</p>
+      <p className={s.codeText}>
+        {host} · PIN <strong>{pin}</strong>
+      </p>
       <div className={s.row}>
-        <button className="btn small" onClick={() => copy(host)}>
+        <button className="btn small" onClick={() => copy(`${origin}${v.links.host} PIN ${pin}`)}>
           Copy
         </button>
-        <span className="muted">Opens this screen on any device. Anyone with it can run your game.</span>
+        <span className="muted">Open the address on any phone and type the PIN. Give it only to a co-host.</span>
       </div>
-      <p className="lbl">TV link</p>
+      <p className="lbl">TV</p>
       <p className={s.codeText}>{tv}</p>
       <div className={s.row}>
-        <button className="btn small" onClick={() => copy(tv)}>
+        <button className="btn small" onClick={() => copy(`${origin}${v.links.tv}`)}>
           Copy
         </button>
-        <span className="muted">Open on the device plugged into the TV. Watch only.</span>
+        <span className="muted">Open on the laptop plugged into the TV. No sign-in.</span>
       </div>
       <p className="lbl">Guests</p>
       <p className={s.codeText}>{guests}</p>
-      <p className="muted">The TV shows this address and a QR code. Guests enter their own code there, or tap the link in their text.</p>
+      <p className="muted">The TV shows this address with every guest&apos;s code until they&apos;re in. Guests can also tap the link in their text.</p>
       <p className="muted">
         Not sure what comes next?{" "}
         <a href="/how-to-host" target="_blank" rel="noreferrer">

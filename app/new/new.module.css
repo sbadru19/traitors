@@ -37,3 +37,6 @@
 }
 .bar > * { max-width: 620px; }
 .barMain { flex: 1; }
+
+/* The PIN on the done screen, big enough to read across a room. */
+.pin { font-family: var(--f-display); font-size: 44px; letter-spacing: 0.18em; color: var(--parch); margin: 0; }

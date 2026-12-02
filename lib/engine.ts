@@ -34,9 +34,10 @@ export function makeCode(rng: Rng = cryptoRng, taken: Set<string> = new Set()): 
 }
 export const newId = (rng: Rng) =>
   Array.from({ length: 10 }, () => "abcdefghijkmnpqrstuvwxyz23456789"[Math.floor(rng() * 32)]).join("");
-/** A host or TV key: the secret in the link. Long enough that guessing one is hopeless. */
-export const newKey = (rng: Rng) =>
-  Array.from({ length: 22 }, () => "abcdefghijkmnpqrstuvwxyz23456789"[Math.floor(rng() * 32)]).join("");
+/** The host PIN: six digits, typed on the host door. Wrong guesses are rate-limited per address and per game. */
+export const newPin = (rng: Rng) => Array.from({ length: 6 }, () => String(Math.floor(rng() * 10))).join("");
+/** "483 920": the PIN as it is shown and read aloud. */
+export const formatPin = (pin: string) => `${pin.slice(0, 3)} ${pin.slice(3)}`;
 
 /** A game's slug: its URL and its storage prefix. Lower-case letters, digits, and hyphens, 3 to 24 long. */
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9])$/;
@@ -106,8 +107,7 @@ export function migrate(g: GameState): GameState {
   g.settings = { ...DEFAULT_SETTINGS, ...g.settings };
   if (fromBeforeRounds) g.settings.endgameAt = DEFAULT_SETTINGS.endgameAt;
   if (g.trivia) g.trivia.questions ??= [];
-  g.hostKey ??= newKey(cryptoRng);
-  g.tvKey ??= newKey(cryptoRng);
+  g.hostPin ??= newPin(cryptoRng);
   g.rt.banishedIds ??= [];
   // Games saved before Name That Tune paused on each song's result went straight to the next names.
   if (g.tune) (g.tune as { resultUp?: boolean }).resultUp ??= false;
@@ -149,7 +149,7 @@ export function cleanNames(names: string[]): string[] {
 
 export function newGame(id: string, names: string[], rng: Rng, settings: Partial<Settings> = {}): GameState {
   const g: GameState = {
-    id, hostKey: newKey(rng), tvKey: newKey(rng), phase: "lobby", settings: applySettings(DEFAULT_SETTINGS, settings), players: [], round: 1, step: "mission",
+    id, hostPin: newPin(rng), phase: "lobby", settings: applySettings(DEFAULT_SETTINGS, settings), players: [], round: 1, step: "mission",
     missionId: null, usedMissions: [], rt: freshRt(rng, DEFAULT_SETTINGS.banishments), inFireLoop: false, fireId: newId(rng), fireMsg: null,
     lastNight: null, breakfastRevealed: 0, offer: null, recruitNext: false, winner: null,
     suspectTotals: {}, traitorNotes: [], log: [],
@@ -162,8 +162,7 @@ export function newGame(id: string, names: string[], rng: Rng, settings: Partial
 /** A second game: same guests, ids, codes, and links; everything else fresh. */
 export function rematch(prev: GameState, rng: Rng): GameState {
   const g = newGame(prev.id, ["a", "b", "c"], rng);
-  g.hostKey = prev.hostKey;
-  g.tvKey = prev.tvKey;
+  g.hostPin = prev.hostPin;
   // The round count always starts over at the default; a game is three rounds unless the host
   // changes it in this lobby. Everything else carries over from the game before.
   g.settings = { ...prev.settings, rounds: DEFAULT_SETTINGS.rounds };

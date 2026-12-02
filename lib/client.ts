@@ -50,7 +50,7 @@ export function usePoll<T>(url: string, ms: number) {
     busy.current = true;
     try {
       const sentAt = Date.now();
-      const r = await fetch(`${url}?v=${encodeURIComponent(ver.current)}`, { cache: "no-store" });
+      const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(ver.current)}`, { cache: "no-store" });
       const gotAt = Date.now();
       if (r.status === 401) {
         const j = await r.json().catch(() => ({}));

@@ -187,7 +187,7 @@ test("Name That Tune: the draw, an undo, double points, a four-way tie, and no l
 
     /* ---------- Nobody else learns who holds a Shield or the Dagger ---------- */
     await game.expectTvClean();
-    const tvBody = await (await game.tvCtx.request.get("/api/tv/state?v=-1")).text();
+    const tvBody = await (await game.tvCtx.request.get(`/api/tv/state?g=${game.slug}&v=-1`)).text();
     expect(tvBody).toContain('"tune"');
     expect(tvBody).not.toMatch(/"(shield|shields|dagger|tokens|issued)":/);
     for (const g of game.guests) {

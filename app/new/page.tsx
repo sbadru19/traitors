@@ -28,11 +28,11 @@ const splitNames = (t: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-type Created = { id: string; host: string; tv: string };
+type Created = { id: string; pin: string };
 
 /**
  * The setup wizard. One screen a step; the draft survives a refresh. The last step creates the game
- * and shows the host link and the TV link before opening the host screen, since the host link is
+ * and shows the host PIN and the TV address before opening the host screen, since the PIN is
  * the only way back in.
  */
 export default function NewGame() {
@@ -107,17 +107,15 @@ export default function NewGame() {
   async function create() {
     if (busy) return;
     setBusy(true);
-    const r = (await post("/api/games", { slug: d.slug, names, settings: d.settings })) as {
-      ok: boolean; error?: string; id?: string; host?: string; tv?: string;
-    };
+    const r = (await post("/api/games", { slug: d.slug, names, settings: d.settings })) as { ok: boolean; error?: string; id?: string; pin?: string };
     setBusy(false);
-    if (!r.ok || !r.id || !r.host || !r.tv) return toast(r.error ?? "That didn't work. Try again.");
+    if (!r.ok || !r.id || !r.pin) return toast(r.error ?? "That didn't work. Try again.");
     try {
       window.localStorage.removeItem(DRAFT_KEY);
     } catch {
       /* fine */
     }
-    setCreated({ id: r.id, host: r.host, tv: r.tv });
+    setCreated({ id: r.id, pin: r.pin });
   }
 
   async function copy(text: string) {
@@ -130,30 +128,37 @@ export default function NewGame() {
   }
 
   if (created) {
-    const hostUrl = origin + created.host;
-    const tvUrl = origin + created.tv;
+    const bare = origin.replace(/^https?:\/\//, "");
+    const pin = `${created.pin.slice(0, 3)} ${created.pin.slice(3)}`;
+    const all = `Host screen: ${origin}/${created.id}/host (PIN ${pin})\nTV: ${origin}/${created.id}/tv\nGuests: ${origin}/${created.id}`;
     return (
       <main className={s.page}>
         <div className="candle" aria-hidden />
         <p className="eyebrow">Your game is ready</p>
         <h1 className={s.h1}>{d.title}</h1>
         <section className={s.panel}>
-          <h2 className={s.h2}>Save your host link</h2>
+          <h2 className={s.h2}>Your host PIN</h2>
+          <p className={s.pin}>{pin}</p>
           <p className="muted">
-            This link is the only way into your host screen from another phone, or after you clear your browser. Copy it somewhere safe now. It also
-            appears on the host screen under Links.
+            To run the game from any phone or tablet, open <strong>{bare}/{created.id}/host</strong> and type this PIN. Write it down; it&apos;s also under
+            Links on the host screen.
           </p>
-          <p className={s.linkBox}>{hostUrl}</p>
-          <button className="btn block" onClick={() => copy(hostUrl)}>
-            Copy the host link
-          </button>
         </section>
         <section className={s.panel}>
-          <h2 className={s.h2}>The TV link</h2>
-          <p className="muted">Open this on the laptop or device plugged into the TV. It shows the room everything public and nothing secret.</p>
-          <p className={s.linkBox}>{tvUrl}</p>
-          <button className="btn block" onClick={() => copy(tvUrl)}>
-            Copy the TV link
+          <h2 className={s.h2}>The TV</h2>
+          <p className="muted">
+            On the laptop plugged into the TV, open <strong>{bare}/{created.id}/tv</strong>. No sign-in. It shows every guest&apos;s name and code until
+            they&apos;re in, then everything the room may see.
+          </p>
+        </section>
+        <section className={s.panel}>
+          <h2 className={s.h2}>Your guests</h2>
+          <p className="muted">
+            They go to <strong>{bare}/{created.id}</strong> on their phone and type the code next to their name on the TV. You can also text each guest
+            their code from the host screen.
+          </p>
+          <button className="btn block" onClick={() => copy(all)}>
+            Copy all three
           </button>
         </section>
         <button className="btn primary big block" onClick={() => router.replace(`/${created.id}/host`)}>
@@ -325,7 +330,7 @@ export default function NewGame() {
               </dd>
             </div>
           </dl>
-          <p className="muted">Creating the game makes every guest&apos;s code and your host link. You can still edit names and settings before you deal the roles.</p>
+          <p className="muted">Creating the game makes every guest&apos;s code and your host PIN. You can still edit names and settings before you deal the roles.</p>
         </section>
       )}
 

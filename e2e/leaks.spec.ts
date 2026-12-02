@@ -11,11 +11,14 @@ test("no screen learns what it shouldn't", async ({ browser, baseURL }) => {
     expect(hostMarkup.html.toLowerCase()).toContain("script");
     await game.expectTvClean();
 
-    // The TV's session can watch, never run the game: the host screen shows it the sign-in form.
+    // The TV has no host session: the host screen shows it the PIN form, and a wrong PIN is refused.
     const tvHost = await game.tvCtx.newPage();
     await tvHost.goto(`/${game.slug}/host`);
     await expect(tvHost.getByRole("heading", { name: "Host", exact: true })).toBeVisible();
-    await expect(tvHost.getByLabel("Host link")).toBeVisible();
+    await expect(tvHost.getByLabel("Host PIN")).toBeVisible();
+    await tvHost.getByLabel("Host PIN").fill(game.pin === "000000" ? "111111" : "000000");
+    await tvHost.getByRole("button", { name: "Open the host screen" }).click();
+    await expect(tvHost.getByText(/doesn't open this game/)).toBeVisible();
     await expect(tvHost.getByText("Safety")).toHaveCount(0);
     await tvHost.close();
 

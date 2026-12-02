@@ -54,9 +54,7 @@ describe("content settings", () => {
     expect(DEFAULT_SETTINGS.title).toBe("Traitors");
     const g = newGame("g", NAMES, seeded());
     expect(g.settings.missions).toEqual(DEFAULT_SETTINGS.missions);
-    expect(g.hostKey).toHaveLength(22);
-    expect(g.tvKey).toHaveLength(22);
-    expect(g.hostKey).not.toBe(g.tvKey);
+    expect(g.hostPin).toMatch(/^\d{6}$/);
   });
 
   it("take any mix of missions in the host's order, and refuse an empty or unknown list", () => {
@@ -171,8 +169,7 @@ describe("content settings", () => {
     expect(next.settings.rounds).toBe(3);
     expect(next.settings.traitors).toBe(4);
     expect(next.settings.missions).toEqual(NIGHT2.missions);
-    expect(next.hostKey).toBe(env.g.hostKey);
-    expect(next.tvKey).toBe(env.g.tvKey);
+    expect(next.hostPin).toBe(env.g.hostPin);
   });
 });
 

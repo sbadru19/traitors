@@ -88,5 +88,5 @@ export const hostEnvelopeSchema = z.object({ expectV: z.string().max(64).optiona
 /** POST /api/games: the setup wizard's one request. */
 export const createGameSchema = z.object({ slug: z.string().max(60), names, settings: settingsSchema.optional() });
 
-/** POST /api/host/login: a host or TV key, or the whole link it came in. */
-export const loginSchema = z.object({ key: z.string().max(300) });
+/** POST /api/host/login: the game's address and its host PIN. */
+export const loginSchema = z.object({ game: z.string().max(60), pin: z.string().max(20) });

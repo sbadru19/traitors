@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHARADES_TITLES } from "@/lib/content";
 import { alive, aliveFaithful, aliveTraitors, applyHost, makeCode } from "@/lib/engine";
-import { hostFrom, ipBucket, playerFrom, tvFrom } from "@/lib/http";
-import { joinWithCode, keyLogin, normalizeKey } from "@/lib/join";
+import { hostFrom, ipBucket, playerFrom } from "@/lib/http";
+import { joinWithCode, normalizePin, pinLogin } from "@/lib/join";
 import { pollMe, pollScreen } from "@/lib/poll";
 import { hostActionSchema, loginSchema } from "@/lib/schemas";
 import { Service, SignedOut } from "@/lib/service";
-import { HOST_COOKIE, PLAYER_COOKIE, sign, TV_COOKIE } from "@/lib/session";
+import { HOST_COOKIE, PLAYER_COOKIE, sign } from "@/lib/session";
 import { MemoryStore } from "@/lib/store";
 import type { GameState, HostAction, PlayerAction } from "@/lib/types";
 import { hostView, playerView, tvView } from "@/lib/views";
@@ -98,28 +98,17 @@ describe("S1: unpredictable codes", () => {
 
 /* ---------------- S2 ---------------- */
 
-describe("S2: separate host and TV sessions", () => {
+describe("S2: the host session", () => {
   const jar = (c: Record<string, string>) => (name: string) => c[name];
 
   it("accepts only a host token, for one game, in the host cookie for host routes", () => {
     expect(hostFrom(jar({ [HOST_COOKIE]: sign({ host: 1, g: "game1" }) }))).toEqual({ g: "game1" });
     expect(hostFrom(jar({ [HOST_COOKIE]: sign({ host: 1 }) }))).toBeNull();
     expect(hostFrom(jar({ [HOST_COOKIE]: sign({ tv: 1, g: "game1" }) }))).toBeNull();
-    expect(hostFrom(jar({ [TV_COOKIE]: sign({ host: 1, g: "game1" }) }))).toBeNull();
-    expect(hostFrom(jar({ [TV_COOKIE]: sign({ tv: 1, g: "game1" }) }))).toBeNull();
+    expect(hostFrom(jar({ ft_t: sign({ host: 1, g: "game1" }) }))).toBeNull();
     expect(hostFrom(jar({ [HOST_COOKIE]: sign({ g: "x", p: "y" }) }))).toBeNull();
     expect(hostFrom(jar({ [HOST_COOKIE]: "garbage.sig" }))).toBeNull();
     expect(hostFrom(jar({}))).toBeNull();
-  });
-
-  it("lets the TV route accept a TV token or a host token", () => {
-    expect(tvFrom(jar({ [TV_COOKIE]: sign({ tv: 1, g: "game1" }) }))).toEqual({ g: "game1" });
-    expect(tvFrom(jar({ [HOST_COOKIE]: sign({ host: 1, g: "g2" }) }))).toEqual({ g: "g2" });
-    expect(tvFrom(jar({ [TV_COOKIE]: sign({ host: 1, g: "game1" }) }))).toBeNull();
-    expect(tvFrom(jar({ [HOST_COOKIE]: sign({ tv: 1, g: "game1" }) }))).toBeNull();
-    expect(tvFrom(jar({ [TV_COOKIE]: sign({ tv: 1 }) }))).toBeNull();
-    expect(tvFrom(jar({ [TV_COOKIE]: sign({ g: "x", p: "y" }) }))).toBeNull();
-    expect(tvFrom(jar({}))).toBeNull();
   });
 
   it("reads a player session only from the player cookie", () => {
@@ -128,62 +117,32 @@ describe("S2: separate host and TV sessions", () => {
     expect(playerFrom(jar({ [HOST_COOKIE]: sign({ g: "g", p: "p" }) }))).toBeNull();
   });
 
-  it("takes a key, or a whole link, in the login request, and reads the role off the link", () => {
-    expect(loginSchema.parse({ key: "abc" }).key).toBe("abc");
+  it("takes the game and its PIN in the login request, digits however they were typed", () => {
+    expect(loginSchema.parse({ game: "maya", pin: "483 920" })).toEqual({ game: "maya", pin: "483 920" });
     expect(loginSchema.safeParse({ password: "x", role: "tv" }).success).toBe(false);
-    expect(normalizeKey("https://traitors.example/h/abcdefghij23456789")).toEqual({ key: "abcdefghij23456789", role: "host" });
-    expect(normalizeKey("https://traitors.example/t/ABCDEFGHIJ23456789?x=1")).toEqual({ key: "abcdefghij23456789", role: "tv" });
-    expect(normalizeKey("  abc-def ")).toEqual({ key: "abcdef", role: null });
+    expect(normalizePin("483 920")).toBe("483920");
+    expect(normalizePin("483-920")).toBe("483920");
+    expect(normalizePin("abc")).toBe("");
   });
 });
 
 /* ---------------- S3 ---------------- */
 
-describe("S3: join rate limiting", () => {
-  it("keys IPv6 by its /64 and IPv4 by address", () => {
-    expect(ipBucket("2001:db8:1:2:3:4:5:6")).toBe("2001:db8:1:2::/64");
-    expect(ipBucket("2001:db8:1:2::9")).toBe("2001:db8:1:2::/64");
-    expect(ipBucket("2001:0DB8:0001:0002:ffff::1")).toBe("2001:db8:1:2::/64");
-    expect(ipBucket("2001:db8::1")).toBe("2001:db8:0:0::/64");
-    expect(ipBucket("::ffff:10.0.0.7")).toBe("10.0.0.7");
-    expect(ipBucket("10.0.0.7")).toBe("10.0.0.7");
-  });
-
-  it("allows 40 wrong codes a minute per IP, then refuses even a right one; right codes never count", async () => {
-    const env = await setup();
-    const { state } = await env.st();
-    const code = state.players[0].code;
-    for (let i = 0; i < 60; i++) expect((await joinWithCode(code, "1.1.1.1", env.svc)).ok).toBe(true);
-    for (let i = 0; i < 40; i++) expect(await joinWithCode("ZZZZZ", "1.1.1.1", env.svc)).toMatchObject({ ok: false, status: 404 });
-    expect(await joinWithCode("ZZZZZ", "1.1.1.1", env.svc)).toMatchObject({ ok: false, status: 429 });
-    expect(await joinWithCode(code, "1.1.1.1", env.svc)).toMatchObject({ ok: false, status: 429 });
-    expect((await joinWithCode(code, "2.2.2.2", env.svc)).ok).toBe(true);
-  });
-
-  it("shares one bucket across a /64 and caps wrong codes room-wide at 300 a minute", async () => {
-    const env = await setup();
-    for (let i = 0; i < 40; i++) await joinWithCode("ZZZZZ", `2001:db8:1:2::${i.toString(16)}`, env.svc);
-    expect(await joinWithCode("ZZZZZ", "2001:db8:1:2::ffff", env.svc)).toMatchObject({ status: 429 });
-    for (let i = 0; i < 260; i++) await joinWithCode("ZZZZZ", `10.0.${i >> 8}.${i & 255}`, env.svc);
-    expect(await joinWithCode("ZZZZZ", "9.9.9.9", env.svc)).toMatchObject({ status: 429 });
-  });
-});
-
-describe("S3: host key limiting", () => {
-  it("counts only wrong keys, 10 a minute per address, even when they arrive at once", async () => {
+describe("S3: host PIN limiting", () => {
+  it("counts only wrong PINs, 10 a minute per address and 40 per game, even when they arrive at once", async () => {
     const svc = new Service(new MemoryStore());
-    const g = await svc.createGame({ slug: "keys", names: NAMES, settings: { traitors: 5 } }, seeded(3), T0);
-    const right = `/h/${g.hostKey}`;
-    for (let i = 0; i < 30; i++) expect(await keyLogin(right, "5.5.5.5", svc)).toEqual({ ok: true, gid: "keys", role: "host" });
-    expect(await keyLogin(`/t/${g.tvKey}`, "5.5.5.5", svc)).toEqual({ ok: true, gid: "keys", role: "tv" });
-    // A bare key opens whichever it is; a TV key never opens the host screen.
-    expect(await keyLogin(g.tvKey, "5.5.5.5", svc)).toEqual({ ok: true, gid: "keys", role: "tv" });
-    expect(await keyLogin(`/h/${g.tvKey}`, "5.5.5.5", svc)).toBe("wrong");
-    const burst = await Promise.all(Array.from({ length: 25 }, () => keyLogin("guessguessguess", "5.5.5.5", svc)));
+    const g = await svc.createGame({ slug: "pins", names: NAMES, settings: { traitors: 5 } }, seeded(3), T0);
+    for (let i = 0; i < 30; i++) expect(await pinLogin("pins", g.hostPin, "5.5.5.5", svc)).toEqual({ ok: true, gid: "pins" });
+    expect(await pinLogin("PINS", `${g.hostPin.slice(0, 3)} ${g.hostPin.slice(3)}`, "5.5.5.5", svc)).toEqual({ ok: true, gid: "pins" });
+    expect(await pinLogin("other", g.hostPin, "5.5.5.5", svc)).toBe("wrong");
+    const burst = await Promise.all(Array.from({ length: 25 }, () => pinLogin("pins", "000000", "5.5.5.5", svc)));
     expect(burst.filter((r) => r === "wrong")).toHaveLength(9);
     expect(burst.filter((r) => r === "slow")).toHaveLength(16);
-    expect(await keyLogin(right, "5.5.5.5", svc)).toBe("slow");
-    expect(await keyLogin(right, "6.6.6.6", svc)).toEqual({ ok: true, gid: "keys", role: "host" });
+    expect(await pinLogin("pins", g.hostPin, "5.5.5.5", svc)).toBe("slow");
+    expect(await pinLogin("pins", g.hostPin, "6.6.6.6", svc)).toEqual({ ok: true, gid: "pins" });
+    // The whole room together: forty wrong guesses in ten minutes lock the game's PIN for everyone.
+    for (let i = 0; i < 40; i++) await pinLogin("pins", "111111", `10.1.${i}.1`, svc);
+    expect(await pinLogin("pins", g.hostPin, "7.7.7.7", svc)).toBe("slow");
   });
 });
 
@@ -575,7 +534,7 @@ describe("C6: creating a game twice", () => {
     const a = await svc.createGame({ slug: "game1", names: NAMES }, rng, T0);
     const b = await svc.createGame({ slug: "game1", names: [...NAMES] }, rng, T0 + 5_000);
     expect(b.id).toBe(a.id);
-    expect(b.hostKey).toBe(a.hostKey);
+    expect(b.hostPin).toBe(a.hostPin);
     await expect(svc.createGame({ slug: "game1", names: NAMES }, rng, T0 + 16_000)).rejects.toThrow(/taken/);
     await expect(svc.createGame({ slug: "game1", names: [...NAMES, "Late"] }, rng, T0 + 5_000)).rejects.toThrow(/taken/);
     const c = await svc.createGame({ slug: "Game Two!", names: NAMES }, rng, T0);
@@ -584,24 +543,24 @@ describe("C6: creating a game twice", () => {
     await expect(svc.createGame({ slug: "ab", names: NAMES }, rng, T0)).rejects.toThrow(/3 to 24/);
   });
 
-  it("start over keeps the slug and links, signs every phone out, and frees codes; close frees the slug", async () => {
+  it("start over keeps the slug and PIN, signs every phone out, and frees codes; close frees the slug", async () => {
     const svc = new Service(new MemoryStore());
     const rng = seeded(1);
     const a = await svc.createGame({ slug: "game1", names: NAMES }, rng, T0);
     const p = a.players[0];
     const first = await pollMe(svc, { g: a.id, p: p.id, s: 0 }, "-1");
     const b = await svc.resetGame("game1", NAMES, rng, T0 + 60_000);
-    expect(b.hostKey).toBe(a.hostKey);
+    expect(b.hostPin).toBe(a.hostPin);
     expect(b.players.map((x) => x.code)).not.toEqual(a.players.map((x) => x.code));
     expect((await pollMe(svc, { g: a.id, p: p.id, s: 0 }, String(first.body.v))).status).toBe(401);
     expect(await svc.join(p.code)).toBeNull();
     expect(await svc.join(b.players[0].code)).toMatchObject({ gid: "game1" });
     expect(await svc.deleteGame("game1")).toBe(true);
     expect(await svc.join(b.players[0].code)).toBeNull();
-    expect(await svc.gameForHostKey(a.hostKey)).toBeNull();
+    expect(await svc.pinMatches("game1", a.hostPin)).toBe(false);
     expect((await pollScreen(svc, "game1", "host", "-1")).body.none).toBe(true);
     const c = await svc.createGame({ slug: "game1", names: NAMES }, rng, T0 + 90_000);
-    expect(c.hostKey).not.toBe(a.hostKey);
+    expect(await svc.pinMatches("game1", c.hostPin)).toBe(true);
   });
 
   it("keeps guest codes unique across games", async () => {

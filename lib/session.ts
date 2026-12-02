@@ -2,8 +2,6 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const PLAYER_COOKIE = "ft_p";
 export const HOST_COOKIE = "ft_h";
-/** The TV's own sign-in: it can watch, never act. */
-export const TV_COOKIE = "ft_t";
 const MAX_AGE_S = 60 * 60 * 24 * 7;
 
 function secret(): string {
@@ -49,7 +47,7 @@ export const cookieOptions = {
   maxAge: MAX_AGE_S,
 };
 
-/** Constant-time comparison of two keys. */
+/** Constant-time comparison of two PINs or keys. */
 export function keysMatch(given: string, want: string): boolean {
   if (!given || !want) return false;
   const a = createHmac("sha256", "cmp").update(given).digest();

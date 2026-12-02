@@ -21,6 +21,6 @@ export function POST(req: Request) {
     const { slug, names, settings } = createGameSchema.parse(await readJson(req, 20_000));
     const g = await svc.createGame({ slug, names, settings });
     (await cookies()).set(HOST_COOKIE, sign({ host: 1, g: g.id }), cookieOptions);
-    return json({ ok: true, id: g.id, host: `/h/${g.hostKey}`, tv: `/t/${g.tvKey}` });
+    return json({ ok: true, id: g.id, pin: g.hostPin });
   });
 }

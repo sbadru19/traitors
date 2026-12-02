@@ -29,31 +29,28 @@ export async function joinWithCode(raw: string, ip: string, svc = new Service())
   return { ok: true, token: sign({ g: hit.gid, p: hit.pid, s: hit.sess }), gid: hit.gid };
 }
 
-const KEY_MAX_FAILURES = 10;
+const PIN_MAX_FAILURES = 10;
+/** Wrong PINs one game will take in ten minutes, from every address together. */
+const PIN_PER_GAME = 40;
 
-/** The key out of whatever the host pasted: the key itself, or the whole host or TV link. */
-export function normalizeKey(raw: string): { key: string; role: "host" | "tv" | null } {
-  const s = String(raw ?? "").trim();
-  const m = s.match(/\/(h|t)\/([a-z0-9]{10,40})/i);
-  if (m) return { key: m[2].toLowerCase(), role: m[1].toLowerCase() === "h" ? "host" : "tv" };
-  return { key: s.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40), role: null };
-}
+/** Digits only, so "483 920" and "483-920" both work. */
+export const normalizePin = (raw: string) => String(raw ?? "").replace(/\D/g, "").slice(0, 12);
 
-export type KeyLogin = { ok: true; gid: string; role: "host" | "tv" } | "wrong" | "slow";
+export type PinLogin = { ok: true; gid: string } | "wrong" | "slow";
 
 /**
- * Signing a device in with a host or TV key. Only wrong keys count against the limit, 10 a minute
- * per address. Each attempt is charged before the check and refunded when it's right, so a burst
- * of parallel guesses can't all get past a limit that hasn't counted them yet.
+ * Signing a device in as a game's host with its PIN. Only wrong PINs count against the limits: 10
+ * a minute per address, and 40 in ten minutes per game from everyone. Each attempt is charged
+ * before the check and refunded when it's right, so a burst of parallel guesses can't all get
+ * past a limit that hasn't counted them yet.
  */
-export async function keyLogin(raw: string, ip: string, svc = new Service()): Promise<KeyLogin> {
+export async function pinLogin(game: string, rawPin: string, ip: string, svc = new Service()): Promise<PinLogin> {
   const who = ipBucket(ip);
-  if (!(await svc.allow("host", who, KEY_MAX_FAILURES, 60))) return "slow";
-  const { key, role } = normalizeKey(raw);
-  if (!key) return "wrong";
-  const asHost = role !== "tv" ? await svc.gameForHostKey(key) : null;
-  const asTv = !asHost && role !== "host" ? await svc.gameForTvKey(key) : null;
-  if (!asHost && !asTv) return "wrong";
-  await svc.refund("host", who);
-  return asHost ? { ok: true, gid: asHost, role: "host" } : { ok: true, gid: asTv!, role: "tv" };
+  const gid = String(game ?? "").toLowerCase().trim().slice(0, 24);
+  if (!(await svc.allow("host", who, PIN_MAX_FAILURES, 60))) return "slow";
+  if (!(await svc.allow(`pin:${gid}`, "all", PIN_PER_GAME, 600))) return "slow";
+  const pin = normalizePin(rawPin);
+  if (!gid || !pin || !(await svc.pinMatches(gid, pin))) return "wrong";
+  await Promise.all([svc.refund("host", who), svc.refund(`pin:${gid}`, "all")]);
+  return { ok: true, gid };
 }

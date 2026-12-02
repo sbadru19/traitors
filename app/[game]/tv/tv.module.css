@@ -754,3 +754,10 @@
 .rcFallen .rcName { color: var(--ash); }
 .rcFallen.rcFaithful { border-color: var(--etched); background: rgba(30, 27, 24, 0.55); }
 .rcFallen.rcTraitor { border-color: rgba(163, 49, 58, 0.45); background: rgba(122, 20, 30, 0.16); }
+
+/* The lobby roll call: name and code until the guest is in, then a tick. */
+.nameCard { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nameCode { font-family: var(--f-display); letter-spacing: 0.14em; color: var(--brass); }
+.nameTick { color: var(--loch); font-weight: 800; }
+.nameOut { opacity: 0.92; }
+.nameIn { opacity: 0.7; }
