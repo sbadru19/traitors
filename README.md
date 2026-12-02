@@ -31,10 +31,11 @@ The host picks any mix, in any order, and none repeats within a game.
 
 The app is Next.js with a Redis store. The free tiers of Vercel and Upstash cover a few game nights a month.
 
-1. Fork or clone this repository and deploy it to [Vercel](https://vercel.com).
-2. In the Vercel project, add the **Upstash for Redis** integration from the Marketplace. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN` for you.
-3. Add one environment variable, `SESSION_SECRET`: any random string of 32 characters or more. On a Mac, `openssl rand -hex 32` makes one.
-4. Redeploy. Open the site and create a game.
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fsbadru19%2Ftraitors&project-name=traitors&env=SESSION_SECRET&envDescription=Any%20random%20string%20of%2032%20characters%20or%20more)
+
+1. Click the button, or fork this repository and import it into [Vercel](https://vercel.com). When it asks for `SESSION_SECRET`, paste any random string of 32 characters or more. On a Mac, `openssl rand -hex 32` makes one.
+2. In the Vercel project, open **Storage** and create an **Upstash for Redis** database. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN` for you.
+3. Redeploy. Open the site and create a game.
 
 To run it on your own computer for development:
 
