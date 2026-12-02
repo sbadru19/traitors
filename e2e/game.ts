@@ -137,10 +137,10 @@ export class Game {
     return (await r.json()).view;
   }
 
-  /** The running Trivia Sprint's questions, answers included, from the host's own poll. */
+  /** The running Trivia Sprint's questions, answers included, from the host's own poll. Waits for the start to land. */
   async triviaQuestions(): Promise<{ id: string; q: string; answers: string[]; correct: number }[]> {
-    const v = await this.hostState();
-    return v.trivia.questions;
+    await expect.poll(async () => (await this.hostState()).trivia?.status ?? null, { timeout: 15_000 }).toBe("question");
+    return (await this.hostState()).trivia.questions;
   }
 
   /** Clicks the host's main bar button, waiting until it carries this label. */
