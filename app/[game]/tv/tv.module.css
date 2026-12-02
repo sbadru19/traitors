@@ -1,0 +1,756 @@
+/* The TV: ten feet away, one idea per screen. Sizes scale with the viewport (designed at 1920x1080,
+   where 1u = 19.2px). Floors at that size: body 24px (1.25u), labels 18px, phase headers 64 to 96px. */
+
+.loading { min-height: 100vh; display: grid; place-items: center; }
+
+.tv {
+  --u: min(1vw, 1.78vh); /* 1% of a 16:9 frame */
+  position: relative; height: 100vh; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto;
+  /* Candle vignette: warm light top centre, falling to void at the edges. */
+  background:
+    radial-gradient(60% 55% at 50% 0%, rgba(232, 106, 23, 0.08), transparent 75%),
+    radial-gradient(110% 95% at 50% 45%, var(--hall) 40%, var(--glass) 100%);
+  font-size: calc(var(--u) * 1.6);
+  isolation: isolate;
+  /* TV-only inks: the token colours nudged lighter so text holds 7:1 over the lit, moving ground. */
+  --ash: #b6ad9e;          /* a burned name: ash-grey, 7.4:1 on the dawn */
+  --brass-ink: #d6b268;    /* eyebrows and the stage label, 7.9:1 */
+  --traitor-ink: #ee978d;  /* TRAITOR at the reveal and on the banner, 7.3:1 */
+}
+
+/* ---------- The room: layers under the words, back to front ----------
+   z 0: mood tint (::before), candles, flood, turret, the particle canvas, the vignette (::after).
+   z 1: the words (bar, stage, narrator).  z 2: a drifting grain over everything.
+   Only transform and opacity move, so the compositor carries it all. */
+.bar, .main, .narrator { position: relative; z-index: 1; }
+
+/* The edges of the room fall to void; the vignette breathes on a 9 s cycle at low amplitude. */
+.tv::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(118% 100% at 50% 42%, transparent 50%, rgba(6, 5, 4, 0.66) 100%);
+  animation: breathe 4.5s ease-in-out infinite alternate;
+}
+@keyframes breathe { from { opacity: 0.8; } to { opacity: 1; } }
+
+.atmo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.atmoTop { z-index: 2; }
+
+/* A second grain that drifts one tile diagonally every 32 s, so the dark reads as stock, not a flat fill. */
+.grain {
+  position: absolute; inset: -240px; z-index: 2; pointer-events: none;
+  background-image: var(--grain); background-size: 240px 240px; opacity: 0.03;
+  animation: drift 32s linear infinite;
+}
+@keyframes drift { to { transform: translate3d(240px, 240px, 0); } }
+.emptyStage { grid-row: 1 / -1; }
+
+.bar {
+  /* A little dark behind the header so a flood or a halo never lifts it off its contrast. */
+  background: linear-gradient(to bottom, rgba(11, 10, 9, 0.92), rgba(11, 10, 9, 0));
+  display: flex; justify-content: space-between; align-items: baseline; gap: calc(var(--u) * 2);
+  padding: calc(var(--u) * 1.8) calc(var(--u) * 3) calc(var(--u) * 1.2);
+}
+.barStage { font-family: var(--f-display); font-weight: 600; font-size: calc(var(--u) * 1.4); letter-spacing: 0.2em; text-transform: uppercase; color: var(--brass-ink); }
+.offline { color: var(--blood-2); font-size: calc(var(--u) * 1.3); }
+
+/* The side gutters belong to the candles: nothing that reads sits over them. */
+.main { display: grid; grid-template-columns: 1fr; min-height: 0; padding: 0 calc(var(--u) * 9); }
+.withRoster { grid-template-columns: 1fr calc(var(--u) * 20); gap: calc(var(--u) * 3); }
+.stage {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  min-height: 0; gap: calc(var(--u) * 1.4);
+}
+
+.eyebrow { font-size: calc(var(--u) * 1.25); letter-spacing: 0.22em; text-transform: uppercase; color: var(--brass-ink); font-weight: 700; }
+.mega { font-size: calc(var(--u) * 7.5); line-height: 1; letter-spacing: 0.08em; color: var(--parch); font-weight: 600; }
+.big { font-size: calc(var(--u) * 4.6); line-height: 1.12; max-width: 22ch; }
+.sub { font-family: var(--f-italic); font-style: italic; font-weight: 500; font-size: calc(var(--u) * 2.8); line-height: 1.25; color: var(--parch-2); }
+.count { font-size: calc(var(--u) * 2.2); color: var(--parch-2); font-variant-numeric: tabular-nums; }
+.count strong { color: var(--parch); font-size: 1.45em; font-weight: 700; }
+.reward { font-size: calc(var(--u) * 1.8); color: var(--dim); max-width: 60ch; }
+.winner { font-family: var(--f-display); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; font-size: calc(var(--u) * 2.8); color: var(--brass-2); }
+
+.narrator {
+  padding: calc(var(--u) * 1.4) calc(var(--u) * 8) calc(var(--u) * 2.4); text-align: center;
+  font-family: var(--f-italic); font-style: italic; font-weight: 500; font-size: calc(var(--u) * 2.5); line-height: 1.3; color: var(--parch-2);
+  text-wrap: balance;
+  background: linear-gradient(to top, rgba(11, 10, 9, 0.92) 50%, rgba(11, 10, 9, 0));
+}
+.narrator p { max-width: 64ch; margin: 0 auto; }
+
+/* ---------- Welcome: how one day runs, read left to right, then the ending ----------
+   Left-aligned on purpose: the eye reads the day like a sentence. The one loud thing is the Fire. */
+.welcome {
+  width: 100%; min-width: 0; height: 100%; display: grid; align-content: center; gap: calc(var(--u) * 4.2);
+  text-align: left; justify-items: stretch;
+}
+.welcomeTitle { font-size: calc(var(--u) * 3.5); line-height: 1.05; letter-spacing: 0.06em; color: var(--parch); max-width: none; }
+.day { display: grid; gap: calc(var(--u) * 1.2); }
+.dayRow {
+  list-style: none; margin: 0; padding: 0; display: flex; align-items: baseline; justify-content: space-between;
+  gap: calc(var(--u) * 0.6);
+}
+/* A small brass arrow between steps, never after the last. */
+.dayNode {
+  display: flex; align-items: baseline; gap: calc(var(--u) * 0.5); white-space: nowrap;
+  animation: dayIn 700ms var(--ease) both; animation-delay: calc(var(--i) * 90ms + 150ms);
+}
+.dayNode + .dayNode::before {
+  content: "→"; font-family: var(--f-body); font-weight: 400; color: var(--brass); opacity: 0.7;
+  font-size: calc(var(--u) * 1.5); margin-right: calc(var(--u) * 0.7);
+}
+.dayWord { font-family: var(--f-display); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: calc(var(--u) * 1.75); color: var(--parch); }
+.dayTimes { font-family: var(--f-body); font-weight: 700; font-variant-numeric: tabular-nums; font-size: calc(var(--u) * 1.5); color: var(--brass-2); }
+@keyframes dayIn { from { opacity: 0; transform: translateY(calc(var(--u) * 0.6)); } }
+
+/* The return: a hairline that runs back under the day, from Breakfast to Mission. */
+.loop { display: flex; align-items: center; gap: calc(var(--u) * 1.4); height: calc(var(--u) * 2.4); animation: dayIn 700ms var(--ease) 800ms both; }
+.loopLine { flex: 1; align-self: stretch; border-bottom: 1px solid var(--brass); transform: translateY(-50%); opacity: 0.55; position: relative; }
+.loopLine:first-child { border-left: 1px solid var(--brass); }
+.loopEnd { border-right: 1px solid var(--brass); }
+/* The arrowhead turns back up into Mission. */
+.loopLine:first-child::before {
+  content: ""; position: absolute; left: -1px; top: 0; width: calc(var(--u) * 0.7); height: calc(var(--u) * 0.7);
+  border-left: 1px solid var(--brass); border-top: 1px solid var(--brass); transform: translate(-50%, 0) rotate(45deg); transform-origin: center;
+}
+.loopLabel { font-family: var(--f-italic); font-style: italic; font-weight: 500; font-size: calc(var(--u) * 2.2); color: var(--parch-2); white-space: nowrap; }
+
+/* The ending, the one bold move: the words lit like the fire itself. */
+.fireNode { display: grid; gap: calc(var(--u) * 0.8); justify-items: start; animation: dayIn 900ms var(--ease) 1050ms both; }
+.fireWord {
+  font-family: var(--f-display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; line-height: 1;
+  font-size: calc(var(--u) * 5); color: var(--brass-2);
+  text-shadow: 0 0 calc(var(--u) * 2.4) rgba(232, 106, 23, 0.45), 0 0 calc(var(--u) * 0.6) rgba(232, 106, 23, 0.3);
+}
+.fireGloss { font-size: calc(var(--u) * 1.9); line-height: 1.35; color: var(--parch-2); max-width: 52ch; }
+
+/* Lobby: name cards slide in as guests join. */
+.lobby { display: grid; grid-template-columns: 1fr 1.25fr; gap: calc(var(--u) * 4); align-items: center; width: 100%; text-align: left; }
+.lobbyLeft { display: grid; gap: calc(var(--u) * 1.8); justify-items: start; }
+.lobby .mega { font-size: calc(var(--u) * 5.6); }
+.qrRow { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+.qr { width: calc(var(--u) * 14); height: auto; border-radius: 2px; border: 1px solid var(--seam); padding: calc(var(--u) * 0.5); background: var(--parch); }
+.link { font-size: calc(var(--u) * 2.2); font-weight: 700; color: var(--brass-2); }
+.nameGrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 13), 1fr)); gap: calc(var(--u) * 0.8); align-content: center; }
+.nameCard {
+  --frame-gap: var(--oak);
+  font-family: var(--f-display); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: calc(var(--u) * 1.5); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2);
+  border: 1px solid var(--seam); border-radius: var(--radius); background: var(--oak); box-shadow: var(--frame-inset);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative;
+  /* Each guest lands like a seal pressed into wax: down from a little above, a short press, a glint. */
+  animation: press 900ms var(--ease) both;
+}
+.nameCard::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 32%, rgba(230, 201, 128, 0.45) 50%, transparent 68%);
+  transform: translateX(-110%); animation: glint 900ms var(--ease) 240ms both;
+}
+@keyframes press {
+  0% { opacity: 0; transform: scale(1.04); border-color: var(--brass-2); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  32% { opacity: 1; transform: scale(0.985); border-color: var(--brass-2); }
+  58% { transform: scale(1.004); }
+  100% { opacity: 1; transform: scale(1); border-color: var(--seam); }
+}
+@keyframes glint { to { transform: translateX(110%); } }
+
+/* Mission */
+.timer { font-family: var(--f-body); font-weight: 700; font-size: calc(var(--u) * 7); font-variant-numeric: tabular-nums; color: var(--parch); line-height: 1; }
+.timerHuge { font-family: var(--f-body); font-weight: 700; font-size: calc(var(--u) * 14); font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.02em; }
+.timer[data-paused], .timerHuge[data-paused] { color: var(--dim); }
+.timer[data-done], .timerHuge[data-done] { color: var(--amber-ink); }
+/* The last ten seconds: amber, and every second lands with a visible tick. */
+.timer[data-low], .timerHuge[data-low] { color: var(--amber-ink); }
+.timer .tick, .timerHuge .tick { animation-name: tickSec; animation-duration: 560ms; }
+@keyframes tickSec { 0% { transform: scale(1.07); color: #ffd3ab; } 100% { transform: scale(1); } }
+.teams { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(var(--u) * 26), 1fr)); gap: calc(var(--u) * 1.6); margin-top: calc(var(--u) * 0.6); }
+.team {
+  --frame-gap: var(--oak);
+  border: 1px solid var(--seam); border-radius: var(--radius); padding: calc(var(--u) * 1.2) calc(var(--u) * 2);
+  background: var(--oak); box-shadow: var(--frame-inset); min-width: calc(var(--u) * 16); text-align: left;
+}
+.teamWon { border-color: var(--brass); box-shadow: inset 0 0 0 3px var(--oak), inset 0 0 0 4px var(--brass); }
+.teamName { font-family: var(--f-display); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; font-size: calc(var(--u) * 2.2); color: var(--brass-2); }
+.team ul { list-style: none; padding: 0; margin: calc(var(--u) * 0.4) 0 0; font-size: calc(var(--u) * 1.7); display: flex; flex-wrap: wrap; gap: calc(var(--u) * 0.2) calc(var(--u) * 1.4); }
+/* Without teams the info is part of the centred stack. */
+.missionInfo { display: contents; }
+/* With teams dealt: the name across the top, then the mission's terms down the left and the teams
+   beside them, read like a seating card. Five teams of four still fit above the narrator. */
+.compact {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  column-gap: calc(var(--u) * 3.6); row-gap: calc(var(--u) * 1);
+  align-content: center; align-items: start; justify-items: start; text-align: left;
+}
+.compact > .eyebrow, .compact > .big { grid-column: 1 / -1; }
+.compact > .big { font-size: calc(var(--u) * 3.4); line-height: 1.08; max-width: none; text-wrap: balance; }
+.compact .missionInfo { display: grid; gap: calc(var(--u) * 1.1); justify-items: start; align-content: start; }
+.compact .reward { font-size: calc(var(--u) * 1.45); line-height: 1.4; }
+.compact .timer { font-size: calc(var(--u) * 5.5); }
+.compact .sub { font-size: calc(var(--u) * 2.1); line-height: 1.22; }
+.compact .winner { font-size: calc(var(--u) * 2.2); line-height: 1.2; }
+.compact .teams { margin-top: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 1); }
+.compact .team { min-width: 0; padding: calc(var(--u) * 0.8) calc(var(--u) * 1.3); }
+.compact .teamName { font-size: calc(var(--u) * 1.85); line-height: 1.15; }
+.compact .team ul { font-size: calc(var(--u) * 1.6); line-height: 1.3; gap: calc(var(--u) * 0.1) calc(var(--u) * 1.1); }
+
+.trivia { width: 100%; max-width: calc(var(--u) * 80); display: grid; gap: calc(var(--u) * 1.4); justify-items: center; }
+.question { font-family: var(--f-body); font-weight: 700; font-size: calc(var(--u) * 3.4); line-height: 1.18; letter-spacing: 0; text-transform: none; }
+.timeBar { width: 100%; height: calc(var(--u) * 0.5); background: var(--etched); overflow: hidden; }
+.timeBar span { display: block; height: 100%; background: var(--brass); transform-origin: left; transition: transform 0.2s linear; }
+.answers { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1); }
+.answer {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: calc(var(--u) * 1.2); text-align: left;
+  padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); border: 1px solid var(--seam); border-radius: var(--radius);
+  background: var(--oak); font-size: calc(var(--u) * 2.2); font-weight: 600;
+}
+.answerRight { border-color: var(--loch); background: rgba(47, 74, 55, 0.6); }
+.answerDim { opacity: 0.5; }
+.letter { font-family: var(--f-display); color: var(--brass); font-weight: 700; }
+.answerText { flex: 1; position: relative; z-index: 1; }
+.answerN { position: relative; z-index: 1; font-variant-numeric: tabular-nums; color: var(--parch-2); }
+.answerBar { position: absolute; inset: 0; background: rgba(200, 162, 83, 0.14); transform-origin: left; animation: grow 800ms var(--ease) both; }
+@keyframes grow { from { transform: scaleX(0); } }
+
+.scores { list-style: none; margin: 0; padding: 0; width: min(100%, calc(var(--u) * 60)); display: grid; gap: calc(var(--u) * 0.2); }
+.scores li { display: flex; align-items: baseline; gap: calc(var(--u) * 1.4); font-size: calc(var(--u) * 2.2); padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2); }
+.scores li + li { border-top: 1px solid var(--etched); }
+.scoresCompact { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 0.8) calc(var(--u) * 2.4); width: 100%; }
+.scoresCompact li { font-size: calc(var(--u) * 1.8); border: 0; padding: 0; gap: calc(var(--u) * 0.6); }
+.scoresCompact li + li { border: 0; }
+.scoresCompact .rank { width: auto; }
+.rank { font-family: var(--f-display); color: var(--brass); font-weight: 700; width: 2ch; text-align: right; }
+.scoreName { flex: 1; text-align: left; font-weight: 600; }
+.scoreN { font-variant-numeric: tabular-nums; color: var(--parch-2); }
+
+/* ---------- Round Table: the players seated around a compass-rose medallion ---------- */
+.table { position: relative; width: 100%; height: 100%; min-height: 0; }
+.medallion {
+  position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 34); aspect-ratio: 1; transform: translate(-50%, -50%);
+  color: var(--brass); pointer-events: none;
+}
+.rotor { position: absolute; inset: 0; animation: spin 240s linear infinite; }
+.rotor svg { width: 100%; height: 100%; display: block; }
+.medallion > .rotor { opacity: 0.32; }
+.rotorBright { color: var(--brass-2); opacity: 0.85; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* The sheen: a soft-edged window crosses the rose while its contents slide back the same distance,
+   so the bright copy stays registered under it. Both move on transform alone. */
+.sheenBand {
+  position: absolute; top: -20%; bottom: -20%; left: calc(50% - var(--u) * 5); width: calc(var(--u) * 10); overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 42%, #000 58%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 42%, #000 58%, transparent);
+  animation: sheenBand 20s ease-in-out infinite;
+}
+.sheenInner {
+  position: absolute; width: calc(var(--u) * 34); height: calc(var(--u) * 34);
+  left: calc(var(--u) * -12); top: calc(50% - var(--u) * 17);
+  animation: sheenInner 20s ease-in-out infinite;
+}
+@keyframes sheenBand {
+  0% { transform: translateX(calc(var(--u) * -32)) rotate(20deg); }
+  8%, 100% { transform: translateX(calc(var(--u) * 32)) rotate(20deg); }
+}
+@keyframes sheenInner {
+  0% { transform: rotate(-20deg) translateX(calc(var(--u) * 32)); }
+  8%, 100% { transform: rotate(-20deg) translateX(calc(var(--u) * -32)); }
+}
+/* The vote gauge: one notch per voter around the rose, lit as each vote lands. */
+.gauge { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 37.4); height: calc(var(--u) * 37.4); transform: translate(-50%, -50%); overflow: visible; }
+.notch, .notchOn { fill: none; stroke-width: 2.6; transition: stroke 700ms var(--ease), opacity 700ms var(--ease); }
+.notch { stroke: var(--brass); opacity: 0.22; }
+.notchOn { stroke: var(--brass-2); opacity: 1; animation: notchFlare 1000ms var(--ease); }
+@keyframes notchFlare { from { stroke: #fff6dc; stroke-width: 5.5; } }
+.tableCenter {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 66%;
+  display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.2); text-align: center;
+}
+/* The rose and its gauge pass behind the words; a halo of the table's own dark keeps the letters clean. */
+.tableCenter > * {
+  text-shadow: 0 0 calc(var(--u) * 0.15) var(--hall), 0 0 calc(var(--u) * 0.4) var(--hall), 0 0 calc(var(--u) * 0.9) var(--hall), 0 0 calc(var(--u) * 1.6) var(--hall);
+}
+/* Two lines, so the heading sits inside the vote gauge instead of across it. */
+.tableCenter .big { font-size: calc(var(--u) * 3.4); max-width: calc(var(--u) * 31); }
+.tableCenter .eyebrow { color: var(--brass-2); }
+.tableCenter .timerHuge { font-size: calc(var(--u) * 9.5); }
+.tableCenter .sub { font-size: calc(var(--u) * 2.4); }
+.seats { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; }
+.seat {
+  position: absolute; transform: translate(-50%, -50%); max-width: calc(var(--u) * 12);
+  font-family: var(--f-display); font-weight: 600; font-size: calc(var(--u) * 1.4); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--parch); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 0.2em;
+}
+/* Out: faded to 20%, struck through on the diagonal in crimson. */
+.seatOut { color: rgba(242, 234, 224, 0.2); }
+.seatOut::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 52%; height: 2px; background: var(--blood-2); opacity: 0.75;
+  transform: rotate(-7deg);
+}
+.seatRole { font-size: 0.7em; }
+
+/* ---------- Round Table reveal: chalk slates turn over one by one, left to right ---------- */
+.sticker { font-size: calc(var(--u) * 2.2); color: var(--blood-2); font-weight: 600; }
+.reveal {
+  width: 100%; height: 100%; min-height: 0; display: grid; grid-template-columns: 1fr calc(var(--u) * 16);
+  gap: calc(var(--u) * 3); align-items: center; text-align: left; padding: calc(var(--u) * 1) 0;
+}
+.revealLeft { height: 100%; min-height: 0; display: grid; grid-template-rows: auto auto 1fr; gap: calc(var(--u) * 1.2); }
+.slates {
+  list-style: none; margin: 0; padding: 0; min-height: 0; display: grid;
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr));
+  height: 100%; max-height: calc(var(--rows, 4) * var(--u) * 10.8);
+  gap: calc(var(--u) * 0.8); align-content: start; perspective: 1400px;
+}
+.slate { min-width: 0; min-height: 0; }
+/* As a slate comes down it lands with weight: a swell, a settle. Chalk dust comes off it on the canvas. */
+.slateLand { animation: thud 620ms var(--ease) calc(var(--d, 0ms) + 380ms) both; }
+@keyframes thud {
+  0% { transform: scale(1); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  35% { transform: scale(1.055); }
+  62% { transform: scale(0.982); }
+  100% { transform: scale(1); }
+}
+.slateInner {
+  position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateY(180deg);
+  transition: transform 900ms var(--ease);
+}
+.slateUp .slateInner { transform: rotateY(0deg); }
+.slateFace, .slateBack {
+  position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  border-radius: var(--radius); border: 1px solid rgba(242, 234, 224, 0.16);
+  background: #161513; box-shadow: inset 0 0 0 3px #161513, inset 0 0 0 4px var(--etched);
+}
+.slateBack {
+  transform: rotateY(180deg); border-color: var(--seam);
+  background:
+    radial-gradient(circle at 50% 50%, var(--blood) 0 calc(var(--u) * 1.1), transparent calc(var(--u) * 1.15)),
+    #161513;
+}
+.slateFace {
+  display: grid; align-content: center; justify-items: center; gap: calc(var(--u) * 0.3); padding: calc(var(--u) * 0.6) calc(var(--u) * 0.35);
+  text-align: center;
+}
+.slateVoter { font-size: calc(var(--u) * 0.94); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slateTarget {
+  font-family: var(--f-italic); font-style: italic; font-weight: 600; font-size: calc(var(--u) * 1.8); line-height: 1.05;
+  color: var(--chalk); text-shadow: 0 0 1px rgba(233, 228, 216, 0.5); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.slateLatest .slateFace { border-color: var(--brass); }
+.dagger {
+  font-size: calc(var(--u) * 0.95); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink);
+  background: var(--brass); border-radius: 2px; padding: 0.1em 0.5em;
+}
+.waiting { font-family: var(--f-italic); font-style: italic; font-size: calc(var(--u) * 2.6); color: var(--dim); }
+.tally { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--u) * 1); align-self: center; }
+.tally li { display: grid; grid-template-columns: calc(var(--u) * 7.5) 1fr calc(var(--u) * 2.5); align-items: center; gap: calc(var(--u) * 1); font-size: calc(var(--u) * 1.6); font-weight: 600; }
+.tally li:first-child { color: var(--brass-2); }
+.tallyName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tallyTrack { height: calc(var(--u) * 0.5); }
+.tallyTrack span { display: block; height: 100%; background: var(--blood-2); transform-origin: left; transition: transform 800ms var(--ease); }
+.tallyN { font-variant-numeric: tabular-nums; text-align: right; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Banishment: the name arrives letter by letter in gold foil; then the seal cracks and the room floods. */
+.banished { display: grid; justify-items: center; gap: calc(var(--u) * 2.4); }
+.foilName { letter-spacing: 0.07em; text-wrap: balance; }
+.word { display: inline-block; white-space: nowrap; }
+.letter {
+  display: inline-block; padding-bottom: 0.06em;
+  /* Gold foil. Its darkest stop is brass, 7.7:1 on the hall. */
+  background: linear-gradient(180deg, #f7e5ad 0%, #e6c980 34%, #c8a253 58%, #e0c07a 80%, #f2d68e 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.letterIn { animation: letterIn 560ms var(--ease) both; }
+@keyframes letterIn {
+  0% { opacity: 0; transform: translateY(0.2em) scale(1.14); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+.allegiance { position: relative; width: calc(var(--u) * 44); height: calc(var(--u) * 14); display: grid; place-items: center; }
+.allegiance > .sealWhole { width: calc(var(--u) * 12); }
+.sealCrack { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 12); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.sealHalf { position: absolute; inset: 0; }
+.sealHalfL { animation: splitL 1000ms var(--ease) 380ms both; }
+.sealHalfR { animation: splitR 1000ms var(--ease) 380ms both; }
+@keyframes splitL { to { transform: translateX(-80%) rotate(-16deg); opacity: 0; } }
+@keyframes splitR { to { transform: translateX(80%) rotate(13deg); opacity: 0; } }
+.crackLine { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* Light breaks through the crack as it runs, then the halves part. */
+.crackLine polyline {
+  fill: none; stroke: #ffe2a8; stroke-width: 1.6; stroke-linejoin: bevel; stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: crack 380ms cubic-bezier(0.55, 0, 1, 0.45) both, crackFade 500ms var(--ease) 650ms both;
+}
+@keyframes crack { to { stroke-dashoffset: 0; } }
+@keyframes crackFade { to { opacity: 0; } }
+.allegianceWord { position: relative; font-family: var(--f-display); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; font-size: calc(var(--u) * 7); line-height: 1; }
+.cracked .allegianceWord { animation: wordIn 900ms var(--ease) 650ms both; }
+@keyframes wordIn { from { opacity: 0; transform: scale(0.94); } }
+.isTraitor .allegianceWord { color: var(--traitor-ink); }
+.isFaithful .allegianceWord { color: var(--loch); }
+/* The flood: a ring of colour grows out of the stage centre and comes to rest past the words, at the
+   edges of the room. A circle with soft edges both sides, so no box ever shows while it grows. */
+.flood {
+  position: absolute; z-index: 0; pointer-events: none; left: var(--fx, 50%); top: 50%;
+  width: 100vmax; aspect-ratio: 1; margin: -50vmax 0 0 -50vmax; border-radius: 50%;
+  animation: flood 1400ms var(--ease) 420ms both;
+}
+.floodTraitor { background: radial-gradient(closest-side, rgba(122, 20, 30, 0) 30%, rgba(122, 20, 30, 0.5) 50%, rgba(96, 12, 22, 0.72) 68%, rgba(96, 12, 22, 0) 100%); }
+.floodFaithful { background: radial-gradient(closest-side, rgba(47, 74, 55, 0) 30%, rgba(47, 74, 55, 0.52) 50%, rgba(28, 50, 38, 0.74) 68%, rgba(28, 50, 38, 0) 100%); }
+@keyframes flood { from { opacity: 0; transform: scale(0.12); } 30% { opacity: 1; } to { opacity: 1; transform: scale(1.7); } }
+
+/* A wax seal, whole, breathing slowly. */
+.sealWhole { position: relative; aspect-ratio: 1; animation: sealBreath 4.2s ease-in-out infinite; }
+.sealSvg { position: relative; display: block; width: 100%; height: 100%; }
+.sealGlow {
+  position: absolute; inset: -35%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(176, 52, 64, 0.32), rgba(176, 52, 64, 0) 100%);
+  animation: sealGlow 4.2s ease-in-out infinite;
+}
+@keyframes sealBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+@keyframes sealGlow { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+.revealSeal { width: calc(var(--u) * 12); margin-bottom: calc(var(--u) * 0.6); }
+
+/* Night: the edge candles go out one by one, the turret's green in the dark, one window lit. */
+.night::before {
+  content: ""; position: absolute; inset: 0; z-index: 0;
+  background: radial-gradient(55% 60% at 50% 55%, rgba(15, 35, 30, 0.7), rgba(11, 10, 9, 0.88) 75%);
+  animation: dim 1.4s var(--ease) both;
+}
+@keyframes dim { from { opacity: 0; } }
+.turret {
+  position: absolute; z-index: 0; right: calc(var(--u) * 13); top: calc(var(--u) * 5.5); width: calc(var(--u) * 9); aspect-ratio: 120 / 420;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent 96%);
+  mask-image: linear-gradient(to bottom, #000 50%, transparent 96%);
+  animation: turretIn 1.6s var(--ease) 0.9s both;
+}
+.turretSvg { display: block; width: 100%; height: 100%; }
+.turretWindow {
+  position: absolute; left: 44.2%; top: 39.8%; width: 11.7%; height: 4.5%;
+  border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+  background: linear-gradient(to bottom, #ffd889, #e86a17);
+  animation: windowFlicker 3.1s ease-in-out infinite;
+}
+.turretGlow {
+  position: absolute; left: 50%; top: 42%; width: 120%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(232, 106, 23, 0.22), rgba(232, 106, 23, 0));
+  animation: windowFlicker 3.1s ease-in-out infinite;
+}
+@keyframes turretIn { from { opacity: 0; transform: translateY(calc(var(--u) * 2)); } }
+@keyframes windowFlicker { 0%, 100% { opacity: 0.92; } 21% { opacity: 1; } 38% { opacity: 0.78; } 54% { opacity: 0.97; } 77% { opacity: 0.85; } }
+.candle.nightCandle { position: relative; bottom: auto; margin: calc(var(--u) * 4.5) 0 calc(var(--u) * 1); --cw: calc(var(--u) * 1.9); }
+.lockRow { display: flex; gap: calc(var(--u) * 0.9); justify-content: center; align-items: flex-end; height: calc(var(--u) * 4.4); margin-top: calc(var(--u) * 0.6); }
+.lockCandle {
+  position: relative; width: calc(var(--u) * 0.55); height: calc(var(--u) * 2.4); border-radius: 1px;
+  background: linear-gradient(90deg, #a8946c, #e9dcc0 45%, #b9a47c); opacity: 0.45; transition: opacity 600ms var(--ease);
+}
+.lockLit { opacity: 1; }
+.lockFlame {
+  position: absolute; left: 50%; bottom: calc(100% + var(--u) * 0.2); width: calc(var(--u) * 0.62); height: calc(var(--u) * 1.35);
+  margin-left: calc(var(--u) * -0.31); transform-origin: 50% 100%; transform: scale(0); opacity: 0;
+}
+.lockFlame > span {
+  position: absolute; inset: 0; transform-origin: 50% 100%; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse 50% 60% at 50% 72%, #fff7e0 0 22%, #ffd889 42%, #f39a3a 64%, rgba(232, 106, 23, 0) 82%);
+  animation: stretch 1.9s ease-in-out infinite; animation-delay: calc(var(--ph, 0) * -1s);
+}
+.lockLit .lockFlame { animation: ignite 800ms var(--ease) both; }
+@keyframes ignite { 0% { transform: scale(0.2); opacity: 0; } 40% { transform: scale(1.35); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+
+/* Breakfast: dawn rises from the floor; murdered names burn to ash from the bottom up. */
+.dawn::before {
+  content: ""; position: absolute; inset: 0; z-index: 0;
+  background:
+    radial-gradient(90% 55% at 50% 112%, rgba(255, 196, 120, 0.26), transparent 70%),
+    linear-gradient(to top, rgba(236, 150, 82, 0.24), rgba(232, 120, 60, 0.08) 30%, transparent 60%);
+  animation: dawn 1.4s var(--ease) both;
+}
+@keyframes dawn { from { opacity: 0; transform: translateY(22%); } }
+.ash { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--u) * 0.5); }
+.ash li { font-family: var(--f-display); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; font-size: calc(var(--u) * 6.5); line-height: 1.1; }
+.burn {
+  display: inline-block; padding-bottom: 0.06em;
+  background: linear-gradient(to top, var(--ash) 0 44%, #f6c564 46.5%, #e86a17 48.5%, var(--parch) 52% 100%);
+  background-size: 100% 260%; background-position: 0 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: burn 1400ms cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+@keyframes burn { to { background-position: 0 100%; } }
+.shieldLine { display: flex; align-items: center; gap: calc(var(--u) * 0.9); }
+.shield { display: block; width: calc(var(--u) * 5); height: calc(var(--u) * 5); }
+.shieldLine .shield { width: 1.5em; height: 1.5em; }
+.shieldGlint { animation: shieldGlint 1300ms var(--ease) 1500ms both; }
+@keyframes shieldGlint { from { transform: translateX(0); } to { transform: translateX(160px); } }
+
+/* The Fire of Truth: a fire along the floor (canvas), the narrator on the hearthstone in front of it. */
+.fire::before {
+  content: ""; position: absolute; inset: 0; z-index: 0;
+  background: radial-gradient(75% 34% at 50% 84%, rgba(232, 106, 23, 0.3), transparent 72%);
+  animation: dim 1.4s var(--ease) both;
+}
+.fire .narrator {
+  background: linear-gradient(to bottom, rgba(11, 10, 9, 0.94), var(--glass) 45%);
+  border-top: 1px solid var(--seam);
+  box-shadow: 0 -1px 0 rgba(232, 106, 23, 0.2);
+}
+
+/* Game over: every card turns from its seal to its role. The Faithful first and quick, then a beat, then the Traitors, slow and heavy. */
+/* The verdict, then both sides side by side (the winners on the left), then the record in one row.
+   Sized for twenty: at most four rows of cards, so the whole room fits above the narrator. */
+.over {
+  width: 100%; height: 100%; min-height: 0; display: grid; align-content: center; justify-items: stretch;
+  gap: calc(var(--u) * 1.15); text-align: left;
+}
+.over .big { font-size: calc(var(--u) * 3.6); line-height: 1; max-width: none; }
+.winTraitors { --foil: var(--traitor-ink); }
+.winFaithful { --foil: var(--loch); }
+.foilSweep {
+  background: linear-gradient(100deg, var(--foil) 0 40%, #f2d68e 47%, #fff1c9 50%, #f2d68e 53%, var(--foil) 60% 100%);
+  background-size: 300% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: foilSweep 2.2s var(--ease) 900ms both;
+}
+@keyframes foilSweep { to { background-position: 0% 0; } }
+.roleCards {
+  list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--c), minmax(0, 1fr));
+  gap: calc(var(--u) * 0.45); width: 100%;
+}
+.roleCard {
+  position: relative; display: grid; padding: calc(var(--u) * 0.4) calc(var(--u) * 0.65); border-radius: var(--radius); border: 1px solid; text-align: left;
+  animation: cardTurn 1000ms var(--d, 0ms) both;
+}
+/* The back: a slate with a wax dot, shown until the card is edge-on. */
+.roleCard::before {
+  content: ""; position: absolute; inset: -1px; border-radius: var(--radius); border: 1px solid var(--seam);
+  background: radial-gradient(circle at 50% 50%, var(--blood) 0 calc(var(--u) * 0.9), transparent calc(var(--u) * 0.95)), #161513;
+  animation: cardBack 1000ms linear var(--d, 0ms) both;
+}
+@keyframes cardTurn {
+  0% { transform: perspective(700px) rotateY(0deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  50% { transform: perspective(700px) rotateY(90deg); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  100% { transform: perspective(700px) rotateY(0deg); }
+}
+@keyframes cardBack { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.rcTraitor { animation-name: cardTurnHeavy; animation-duration: 1400ms; }
+.rcTraitor::before { animation-name: cardBackHeavy; animation-duration: 1400ms; }
+@keyframes cardTurnHeavy {
+  0% { transform: perspective(700px) rotateY(0deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  42% { transform: perspective(700px) rotateY(90deg); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  72% { transform: perspective(700px) rotateY(0deg) scale(1.08); }
+  100% { transform: perspective(700px) rotateY(0deg) scale(1); }
+}
+@keyframes cardBackHeavy { 0%, 41.9% { opacity: 1; } 42%, 100% { opacity: 0; } }
+.rcTraitor { border-color: #a3313a; background: rgba(122, 20, 30, 0.35); }
+.rcFaithful { border-color: var(--seam); background: var(--oak); }
+.rcName { font-family: var(--f-display); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; font-size: calc(var(--u) * 1.3); line-height: 1.08; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Role and fate sit at the 18 px label floor. */
+.rcRole { font-size: calc(var(--u) * 0.94); line-height: 1.2; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; }
+.rcTraitor .rcRole { color: var(--blood-2); }
+.rcFaithful .rcRole { color: var(--loch); }
+/* The record: the turret's chatter gets the room, in two columns; the two tallies sit narrow beside it. */
+.overCols { display: flex; gap: calc(var(--u) * 2.4); width: 100%; text-align: left; border-top: 1px solid var(--seam); padding-top: calc(var(--u) * 0.9); }
+.overCols > div { flex: 0 0 auto; min-width: 0; }
+.overCols > div:has(.quotes) { flex: 1 1 0; }
+.overCols .eyebrow { letter-spacing: 0.16em; white-space: nowrap; }
+.quotes, .plain { list-style: none; margin: calc(var(--u) * 0.35) 0 0; padding: 0; display: grid; gap: calc(var(--u) * 0.3) calc(var(--u) * 2.4); font-size: calc(var(--u) * 1.35); line-height: 1.18; }
+.quotes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The speaker first, then the line; a long line stops at two. */
+.quotes li {
+  font-family: var(--f-italic); font-style: italic; font-weight: 500;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.quotes span { font-family: var(--f-body); font-style: normal; font-weight: 700; color: var(--brass-ink); font-size: 0.72em; letter-spacing: 0.06em; text-transform: uppercase; margin-right: 0.35em; }
+.plain span { font-family: var(--f-body); font-style: normal; color: var(--dim); font-size: 0.8em; }
+
+/* Roster: Mission and the rest of the Round Table. */
+.roster { align-self: center; border-left: 1px solid var(--seam); padding-left: calc(var(--u) * 2); }
+.roster ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: calc(var(--u) * 1.4); font-size: calc(var(--u) * 1.35); font-weight: 600; }
+.roster li { break-inside: avoid; padding: calc(var(--u) * 0.15) 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rosterOut { color: rgba(242, 234, 224, 0.28); text-decoration: line-through; text-decoration-color: var(--blood-2); font-weight: 500; }
+
+/* ---------- Candles ----------
+   A taper in a brass dish. The flame is three nested layers on unrelated periods (3.7 s sway,
+   1.9 s stretch, 1.3 s core); the wall halo flickers on 4.3 s; every candle starts at its own phase. */
+.candles { position: absolute; inset: 0; pointer-events: none; z-index: 0; transition: opacity 1.2s var(--ease); }
+/* At the Fire of Truth the fire is the only light; the snuffed tapers fade from the hearth. */
+.fire .candles { opacity: 0; transition-delay: 1.2s; }
+.candle {
+  --cw: calc(var(--u) * 1.5);
+  --h: calc(var(--u) * var(--ch));
+  --dish: calc(var(--u) * 0.9);
+  position: absolute; bottom: calc(var(--u) * 1.4); width: var(--cw); height: calc(var(--h) + var(--dish));
+}
+.candleLo { left: calc(var(--u) * 2.2); }
+.candleLi { left: calc(var(--u) * 5.6); }
+.candleRi { right: calc(var(--u) * 5.6); }
+.candleRo { right: calc(var(--u) * 2.2); }
+.taper {
+  position: absolute; left: 0; right: 0; bottom: var(--dish); height: var(--h); border-radius: 2px 2px 1px 1px;
+  background:
+    radial-gradient(80% 12% at 50% 0%, rgba(255, 214, 150, 0.55), transparent),
+    linear-gradient(90deg, #b5a078, #e6d8bb 32%, #f3e9d4 46%, #d6c5a1 70%, #a38f67);
+}
+.taper::before { /* wick */
+  content: ""; position: absolute; left: 50%; top: calc(var(--u) * -0.7); width: calc(var(--u) * 0.14); height: calc(var(--u) * 0.8);
+  margin-left: calc(var(--u) * -0.07); background: #2a1d14; border-radius: 1px;
+}
+.taper::after { /* a run of wax down one side */
+  content: ""; position: absolute; top: calc(var(--u) * 0.15); left: calc(var(--u) * -0.1); width: calc(var(--u) * 0.42); height: calc(var(--u) * 2.4);
+  border-radius: 0 0 99px 99px; background: linear-gradient(90deg, #cbb994, #ede1c7);
+}
+.dish {
+  position: absolute; bottom: 0; left: 50%; width: calc(var(--u) * 3); height: var(--dish); transform: translateX(-50%);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  background: linear-gradient(180deg, #e6c980, #a8843d 45%, #4e3a16);
+  box-shadow: inset 0 2px 0 rgba(255, 240, 200, 0.35);
+}
+.haloHost {
+  position: absolute; left: 50%; bottom: calc(var(--dish) + var(--h) + var(--u) * 1.4); width: calc(var(--u) * 30); height: calc(var(--u) * 34);
+  transform: translate(-50%, 50%); transition: opacity 700ms var(--ease);
+}
+.halo {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(244, 150, 60, 0.26), rgba(232, 106, 23, 0.11) 36%, rgba(232, 106, 23, 0.035) 66%, rgba(232, 106, 23, 0));
+  animation: haloFlicker 4.3s ease-in-out infinite; animation-delay: calc(var(--ph) * -1.3s);
+}
+@keyframes haloFlicker {
+  0%, 100% { opacity: 0.86; transform: scale(1); }
+  17% { opacity: 1; transform: scale(1.03); }
+  29% { opacity: 0.78; }
+  52% { opacity: 0.95; transform: scale(1.015); }
+  71% { opacity: 0.8; }
+  88% { opacity: 1; }
+}
+/* A faint shadow on the wall that leans as the flame leans. */
+.wallShadow {
+  position: absolute; bottom: var(--dish); left: 50%; width: calc(var(--cw) * 3); height: calc(var(--h) * 1.2); margin-left: calc(var(--cw) * -1.5);
+  transform-origin: 50% 100%; background: radial-gradient(50% 50% at 50% 55%, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0));
+  animation: lean 3.7s ease-in-out infinite; animation-delay: calc(var(--ph) * -1s);
+}
+@keyframes lean { 0%, 100% { transform: skewX(4deg); } 23% { transform: skewX(-6deg); } 41% { transform: skewX(1.5deg); } 66% { transform: skewX(-3.5deg); } 84% { transform: skewX(6.5deg); } }
+.flameHost {
+  --fw: calc(var(--cw) * 0.78); --fh: calc(var(--cw) * 2.1);
+  position: absolute; left: 50%; bottom: calc(var(--dish) + var(--h) + var(--u) * 0.25); width: var(--fw); height: var(--fh); margin-left: calc(var(--fw) / -2);
+  transform-origin: 50% 100%; transition: transform 700ms var(--ease), opacity 500ms var(--ease);
+}
+.flameSway { position: absolute; inset: 0; transform-origin: 50% 100%; animation: sway 3.7s ease-in-out infinite; animation-delay: calc(var(--ph) * -1s); }
+.flameBody {
+  position: absolute; inset: 0; transform-origin: 50% 100%; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse 50% 60% at 50% 72%, #fff7e0 0 22%, #ffd889 40%, #f39a3a 62%, rgba(232, 106, 23, 0) 80%);
+  animation: stretch 1.9s ease-in-out infinite; animation-delay: calc(var(--ph) * -0.7s);
+}
+.flameCore {
+  position: absolute; left: 30%; right: 30%; bottom: 6%; height: 26%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(120, 150, 230, 0.4), rgba(120, 150, 230, 0));
+  animation: core 1.3s ease-in-out infinite; animation-delay: calc(var(--ph) * -0.4s);
+}
+@keyframes sway { 0%, 100% { transform: rotate(-1.6deg); } 23% { transform: rotate(2.4deg); } 41% { transform: rotate(-0.6deg); } 66% { transform: rotate(1.5deg); } 84% { transform: rotate(-2.6deg); } }
+@keyframes stretch { 0%, 100% { transform: scale(1, 1); } 18% { transform: scale(0.94, 1.07); } 37% { transform: scale(1.04, 0.95); } 58% { transform: scale(0.97, 1.04); } 79% { transform: scale(1.02, 0.97); } }
+@keyframes core { 0%, 100% { opacity: 0.7; transform: scale(1); } 45% { opacity: 1; transform: scale(1.12, 0.92); } 70% { opacity: 0.8; } }
+.smoke {
+  position: absolute; left: 50%; bottom: calc(var(--dish) + var(--h) + var(--u) * 0.4); width: calc(var(--u) * 0.5); height: calc(var(--u) * 4);
+  margin-left: calc(var(--u) * -0.25); border-radius: 50%; opacity: 0; transform-origin: 50% 100%;
+  background: linear-gradient(to top, rgba(200, 190, 175, 0.5), rgba(200, 190, 175, 0));
+}
+/* Snuffed: the flame shrinks into the wick, the halo goes, a thread of smoke rises. */
+.snuffed .flameHost { transform: scale(0.3, 0); opacity: 0; transition: transform 380ms cubic-bezier(0.55, 0, 1, 0.45) var(--d), opacity 380ms ease-in var(--d); }
+.snuffed .haloHost { opacity: 0; transition: opacity 600ms ease-in var(--d); }
+.snuffed .smoke { animation: wisp 1.8s ease-out var(--d) both; }
+@keyframes wisp {
+  0% { opacity: 0; transform: translateY(0) scale(0.6, 0.4); }
+  15% { opacity: 0.55; }
+  100% { opacity: 0; transform: translateY(calc(var(--u) * -5)) scale(2.2, 1.4) skewX(12deg); }
+}
+/* A Traitor unmasked: every flame sputters, nearly dies, and burns on low. */
+.guttering .flameHost { animation: gutter 2.8s var(--ease) both; }
+.guttering .haloHost { animation: haloLow 2.8s var(--ease) both; }
+@keyframes gutter {
+  0% { transform: scale(1); }
+  10% { transform: scale(0.8, 0.4); }
+  19% { transform: scale(1.05, 1.15); }
+  30% { transform: scale(0.75, 0.3); }
+  44% { transform: scale(0.95, 0.9); }
+  58% { transform: scale(0.8, 0.35); }
+  72% { transform: scale(0.9, 0.75); }
+  100% { transform: scale(0.82, 0.6); }
+}
+@keyframes haloLow { 0% { opacity: 1; } 10% { opacity: 0.4; } 19% { opacity: 0.95; } 30% { opacity: 0.35; } 44% { opacity: 0.8; } 58% { opacity: 0.4; } 100% { opacity: 0.55; } }
+
+/* A count that just moved: the number swells and glints brass, then settles. */
+.tick { display: inline-block; animation: tick 700ms var(--ease) both; }
+@keyframes tick { 0% { transform: scale(1.3); color: var(--brass-2); } 100% { transform: scale(1); } }
+
+/* Charades Relay: the title is the one bold thing; the scoreboard sits quiet beside it. */
+.charRules { width: 100%; max-width: calc(var(--u) * 92); display: grid; gap: calc(var(--u) * 1.6); text-align: left; }
+.rules { margin: 0; padding-left: 1.4em; display: grid; gap: calc(var(--u) * 0.9); font-size: max(24px, calc(var(--u) * 1.9)); line-height: 1.3; color: var(--parch); }
+.rules li::marker { font-family: var(--f-display); color: var(--brass); font-weight: 700; }
+.rulesTeams { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(var(--u) * 18), 1fr)); gap: calc(var(--u) * 1.2); padding-top: calc(var(--u) * 1.2); border-top: 1px solid var(--seam); }
+.rulesTeam p { margin: 0; font-size: max(20px, calc(var(--u) * 1.6)); line-height: 1.3; color: var(--parch-2); }
+.rulesTeam .teamName { margin-bottom: calc(var(--u) * 0.2); }
+.charTurn { width: 100%; display: grid; grid-template-columns: 1fr calc(var(--u) * 24); gap: calc(var(--u) * 4); align-items: center; }
+.charStage { display: grid; justify-items: center; gap: calc(var(--u) * 1.5); min-width: 0; }
+.charStage .timerHuge { font-size: calc(var(--u) * 11); }
+.charTitle {
+  font-family: var(--f-display); font-weight: 600; letter-spacing: 0.02em; color: var(--parch);
+  font-size: calc(var(--u) * 6.4); line-height: 1.02; text-wrap: balance; overflow-wrap: anywhere; max-width: 100%;
+}
+.charLand { animation: charLand 1000ms var(--ease) both; }
+@keyframes charLand {
+  0% { opacity: 0; transform: translateY(calc(var(--u) * -1.2)) scale(1.06); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  38% { opacity: 1; transform: translateY(0) scale(0.985); }
+  62% { transform: scale(1.004); }
+  100% { opacity: 1; transform: none; }
+}
+.charBoard { list-style: none; margin: 0; padding: 0 0 0 calc(var(--u) * 2.4); border-left: 1px solid var(--seam); display: grid; gap: calc(var(--u) * 1.2); }
+.charBoard li { display: flex; align-items: baseline; gap: calc(var(--u) * 1.2); font-size: calc(var(--u) * 2.2); color: var(--parch-2); }
+.charN { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.4em; color: var(--parch); }
+.charMembers { margin: 0; font-size: max(24px, calc(var(--u) * 2.2)); line-height: 1.35; color: var(--parch); text-wrap: balance; max-width: 40ch; }
+.charLength { margin: 0; font-family: var(--f-display); font-size: calc(var(--u) * 2.6); letter-spacing: 0.08em; color: var(--brass-2); }
+.charPaused { margin: 0; font-family: var(--f-display); font-size: calc(var(--u) * 2.8); letter-spacing: 0.22em; text-transform: uppercase; color: var(--brass-ink); }
+.charOn { color: var(--brass-2); }
+.charOn .charN { color: var(--brass-2); }
+.charOut { opacity: 0.4; }
+
+/* ---------- Trivia's final board: everyone who played, filled down then across ---------- */
+.finalScores {
+  list-style: none; margin: 0; padding: 0; width: 100%; max-width: calc(var(--u) * 46 * var(--cols));
+  display: grid; grid-auto-flow: column; grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--rows), auto);
+  column-gap: calc(var(--u) * 4);
+}
+.finalScores li {
+  display: flex; align-items: baseline; gap: calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.75);
+  padding: calc(var(--u) * 0.35) calc(var(--u) * 0.8); border-top: 1px solid var(--etched);
+}
+
+/* ---------- Name That Tune: the names up, big; the song and cycle; the top five underneath ---------- */
+.tune { width: 100%; max-width: calc(var(--u) * 92); display: grid; gap: calc(var(--u) * 2); justify-items: center; text-align: center; }
+.tuneUp {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center;
+  gap: calc(var(--u) * 0.6) calc(var(--u) * 4); max-width: 100%;
+}
+.tuneUp li {
+  font-family: var(--f-display); font-weight: 600; letter-spacing: 0.02em; color: var(--parch);
+  font-size: calc(var(--u) * 6); line-height: 1.05; overflow-wrap: anywhere;
+}
+.tuneGot {
+  margin: 0; font-family: var(--f-display); font-weight: 600; letter-spacing: 0.02em; color: var(--brass-2);
+  font-size: calc(var(--u) * 7); line-height: 1.05; overflow-wrap: anywhere; max-width: 100%;
+}
+.tuneGotNobody { color: var(--parch); opacity: 0.7; }
+.tuneCount { margin: 0; font-family: var(--f-display); font-size: calc(var(--u) * 2.4); letter-spacing: 0.08em; color: var(--brass-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- Game over: one group per side, the survivors framed in gold ---------- */
+.roleGroups { display: flex; gap: calc(var(--u) * 2.4); width: 100%; align-items: flex-start; }
+/* Columns follow the size of the side, so the larger side takes the width: never more than four rows. */
+.roleGroup { --c: 2; flex: var(--c) 1 0%; min-width: 0; display: grid; gap: calc(var(--u) * 0.4); align-content: start; text-align: left; }
+.roleGroup:has(li:nth-child(9)) { --c: 3; }
+.roleGroup:has(li:nth-child(13)) { --c: 4; }
+.roleGroup:has(li:nth-child(17)) { --c: 5; }
+.roleGroup:has(li:nth-child(21)) { --c: 6; }
+.rcFate { font-size: calc(var(--u) * 0.94); line-height: 1.2; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rcStanding { border-color: var(--brass-2); box-shadow: 0 0 0 1px var(--brass-2), inset 0 0 0 calc(var(--u) * 0.2) rgba(200, 162, 83, 0.18); }
+.rcStanding .rcFate { color: var(--brass-2); font-weight: 700; }
+/* The fallen recede by ink and frame, not by opacity, so every word on the card still holds 4.5:1. */
+.rcFallen { filter: saturate(0.6); }
+.rcFallen .rcName { color: var(--ash); }
+.rcFallen.rcFaithful { border-color: var(--etched); background: rgba(30, 27, 24, 0.55); }
+.rcFallen.rcTraitor { border-color: rgba(163, 49, 58, 0.45); background: rgba(122, 20, 30, 0.16); }

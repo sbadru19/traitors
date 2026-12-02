@@ -1,0 +1,39 @@
+.page { max-width: 640px; margin: 0 auto; padding: 28px var(--gutter-r) 120px var(--gutter-l); display: grid; gap: 16px; }
+.h1 { font-size: 30px; margin: 0 0 12px; }
+.h2 { font-size: 20px; margin: 0 0 8px; }
+.hint { color: var(--dim); font-size: 14px; line-height: 1.4; margin: 8px 0 0; }
+.panel { padding: 18px; border: 1px solid var(--seam); border-radius: var(--radius); background: var(--glass); display: grid; gap: 10px; }
+
+/* The step rail. */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.stepBtn {
+  background: none; border: 1px solid var(--seam); border-radius: 999px; color: var(--dim); padding: 6px 12px; font-size: 13px; font-weight: 600;
+  cursor: pointer;
+}
+.stepBtn:disabled { cursor: default; opacity: 0.6; }
+.stepOn .stepBtn { border-color: var(--brass); color: var(--parch); }
+.stepDone .stepBtn { color: var(--parch-2); }
+
+/* The address field with its fixed host. */
+.slugRow { display: flex; align-items: center; gap: 6px; }
+.slugHost { color: var(--dim); font-size: 15px; white-space: nowrap; }
+.slugField { flex: 1; min-width: 0; }
+
+/* Review list. */
+.review { margin: 0; display: grid; gap: 10px; }
+.review dt { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brass); font-weight: 700; }
+.review dd { margin: 2px 0 0; color: var(--parch); line-height: 1.4; }
+
+/* Links on the done screen. */
+.linkBox {
+  word-break: break-all; padding: 12px 14px; border: 1px solid var(--seam); border-radius: var(--radius-sm); background: var(--glass);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; color: var(--parch); margin: 0;
+}
+
+/* The pinned Back / Next bar. */
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; padding: 12px var(--gutter-r) calc(12px + env(safe-area-inset-bottom, 0px)) var(--gutter-l);
+  background: linear-gradient(to top, var(--hall) 70%, transparent); display: flex; gap: 10px; justify-content: center;
+}
+.bar > * { max-width: 620px; }
+.barMain { flex: 1; }

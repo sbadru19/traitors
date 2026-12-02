@@ -1,0 +1,136 @@
+/* Traitors: one token set for the TV, the phone, and the host screen.
+   Ritualized gothic luxury: heavy matte charcoal stock, gold foil, aged brass, crimson wax.
+   The token names predate the palette; the values follow DESIGN.md section 2. Single dark look. */
+
+:root {
+  /* Surfaces: warm obsidian, never #000 */
+  --glass: #0b0a09;     /* bg-void: deepest vignette, phone ground */
+  --hall: #141210;      /* bg-manor: primary canvas */
+  --oak: #1e1b18;       /* bg-slate: cards, chalk slates */
+  --oak-2: #27231f;     /* raised slate: pressed and selected surfaces */
+  --velvet: #3b0d14;    /* burgundy velvet: secondary panels */
+  --turret: #0f231e;    /* emerald turret: TV night only (adoption note 1) */
+
+  /* Lines */
+  --seam: rgba(200, 162, 83, 0.28);   /* border-brass: 1px hairline framing */
+  --etched: rgba(242, 234, 224, 0.08); /* inner bevel */
+
+  /* Ink */
+  --parch: #f2eae0;     /* ink-parchment: body text, warm bone */
+  --parch-2: #ddd2c2;   /* lede and secondary body */
+  --dim: #9b9082;       /* ink-muted: labels, metadata (5.5:1 on slate) */
+  --faint: #958a7c;     /* footnotes (5.1:1 on slate) */
+  --chalk: #e9e4d8;     /* chalk on slate */
+
+  /* Ritual accents */
+  --brass: #c8a253;     /* gold foil */
+  --brass-2: #e6c980;   /* gold shimmer: hover, focus */
+  --amber: #e86a17;     /* candle amber: urgency fills and flames */
+  --amber-ink: #f5984c; /* amber as text: a countdown's last ten seconds (7.3:1 on the lit TV ground) */
+  --blood: #7a141e;     /* wax crimson: seals, irreversible actions */
+  --blood-2: #e8877c;   /* traitor text on dark (6.7:1 on slate) */
+  --loch: #8fb3a3;      /* faithful text on dark (7.5:1 on slate) */
+  --moss: #2f4a37;      /* faithful fill */
+  --ink: #141210;       /* text on gold (7.8:1) */
+
+  --f-display: var(--f-display-src), "Trajan Pro", "Iowan Old Style", Georgia, serif;
+  --f-italic: var(--f-italic-src), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --f-body: var(--f-body-src), "Avenir Next", "Segoe UI", system-ui, sans-serif;
+
+  --radius: 4px;
+  --radius-sm: 4px;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+
+  /* Motion: one curve. UI 300 to 450 ms, ceremony 800 to 1400 ms. */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-ui: 360ms;
+  --t-rite: 1100ms;
+
+  /* Double-framed hairline: the outer line is the border, this draws the inset bevel. */
+  --frame-inset: inset 0 0 0 3px var(--frame-gap, var(--oak)), inset 0 0 0 4px var(--etched);
+
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.95 0 0 0 0 0.92 0 0 0 0 0.88 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+html { -webkit-text-size-adjust: 100%; background: var(--glass); }
+body {
+  margin: 0;
+  /* Candle vignette: warm light from above, the room falling to void at the edges. */
+  background:
+    radial-gradient(70% 45% at 50% 0%, rgba(232, 106, 23, 0.08), transparent 70%) fixed,
+    radial-gradient(130% 100% at 50% 30%, var(--hall) 45%, var(--glass) 100%) fixed,
+    var(--hall);
+  color: var(--parch);
+  font-family: var(--f-body);
+  font-size: 17px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+/* Matte cardstock: a still fractal-noise grain at 3.5%, fixed, never repainted on scroll. */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 90; pointer-events: none;
+  background-image: var(--grain); background-size: 240px 240px; opacity: 0.035;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--brass-2); outline-offset: 2px; }
+h1, h2, h3 {
+  font-family: var(--f-display); font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em;
+  text-wrap: balance; margin: 0;
+}
+p { margin: 0; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+::selection { background: rgba(200, 162, 83, 0.35); }
+
+.eyebrow { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); font-weight: 700; }
+.lede { font-family: var(--f-italic); font-style: italic; font-weight: 500; color: var(--parch-2); }
+.muted { color: var(--dim); }
+.t-traitor { color: var(--blood-2); }
+.t-faithful { color: var(--loch); }
+.tabular { font-variant-numeric: tabular-nums; }
+
+.btn {
+  border: 1px solid var(--seam); background: var(--oak); color: var(--parch);
+  border-radius: var(--radius); padding: 12px 18px; cursor: pointer; font-weight: 700; letter-spacing: 0.01em;
+  transition: background var(--t-ui) var(--ease), border-color var(--t-ui) var(--ease), transform 160ms var(--ease);
+  min-height: 48px;
+}
+.btn.primary { background: var(--brass); color: var(--ink); border-color: var(--brass); }
+.btn.danger { background: var(--blood); border-color: #a3313a; color: var(--parch); }
+.btn.ghost { background: transparent; }
+@media (hover: hover) {
+  .btn:hover { border-color: var(--brass); }
+  .btn.primary:hover { background: var(--brass-2); border-color: var(--brass-2); }
+  .btn.danger:hover { border-color: var(--blood-2); }
+}
+.btn.small { padding: 6px 12px; font-size: 15px; min-height: 44px; }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+.panel { border: 1px solid var(--seam); border-radius: var(--radius); padding: 16px; background: var(--oak); }
+.chip {
+  border: 1px solid var(--seam); background: var(--oak); border-radius: 2px;
+  padding: 3px 10px; font-size: 14px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.chip strong { color: var(--parch); font-weight: 700; }
+
+/* A taper candle. The flame flickers; reduced motion leaves it lit and still. */
+.candle {
+  width: 12px; height: 30px; border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(90deg, #cdbd9c, #f2eae0 45%, #b8a682); position: relative; margin: 0 auto 8px;
+}
+.candle::before {
+  content: ""; position: absolute; left: 50%; top: -20px; width: 12px; height: 20px; margin-left: -6px;
+  border-radius: 50% 50% 45% 45%;
+  background: radial-gradient(circle at 50% 70%, #fff1c9, var(--amber) 58%, rgba(232, 106, 23, 0) 74%);
+  animation: flick 1.8s infinite ease-in-out; transform-origin: 50% 100%;
+}
+@keyframes flick { 0%, 100% { transform: scale(1) rotate(-2deg); } 50% { transform: scale(1.08, 0.94) rotate(2deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; animation-delay: 0ms !important; transition-delay: 0ms !important; }
+}

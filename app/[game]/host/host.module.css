@@ -1,0 +1,182 @@
+/* Host: speed over atmosphere. Big targets, no motion, the next action always in the same place. */
+
+.loading { min-height: 100dvh; display: grid; place-items: center; }
+
+/* Phone: one column, the bar fixed under the thumb. The two column wrappers dissolve and `order`
+   puts the pieces in the order the stage needs them: script, stage, tokens, then the reference lists. */
+.page {
+  max-width: 640px; margin: 0 auto; min-height: 100dvh;
+  display: flex; flex-direction: column; gap: 14px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) var(--gutter-r) calc(112px + env(safe-area-inset-bottom, 0px)) var(--gutter-l);
+  --toast-bottom: 96px;
+}
+.page :global(.btn), .page :global(.field), .page :global(.toast) { transition: none; }
+.page :global(.btn):active { transform: none; }
+.readCol, .panels { display: contents; }
+
+.header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 8px 0 14px; border-bottom: 1px solid var(--seam); }
+.stage { font-family: var(--f-display); font-weight: 600; font-size: 20px; line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; }
+.offline { color: var(--blood-2); }
+
+.panel { border: 1px solid var(--seam); border-radius: var(--radius); padding: 16px; background: var(--oak); container-type: inline-size; min-width: 0; }
+.h { font-size: 17px; letter-spacing: 0.12em; color: var(--brass); margin-bottom: 12px; }
+.sub { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--seam); display: grid; gap: 8px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.grow { flex: 1; min-width: 0; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.big { font-size: 22px; font-weight: 800; margin: 4px 0; }
+.ok { color: var(--loch); }
+.summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+
+/* Read in a dim room at arm's length: big italic, loose leading, a clear gap between lines to breathe on. */
+.script { border: 1px solid var(--brass); border-radius: var(--radius); padding: 16px 18px 18px; background: var(--oak); box-shadow: var(--frame-inset); }
+.scriptLine { font-family: var(--f-italic); font-style: italic; font-weight: 500; font-size: 23px; line-height: 1.5; color: var(--parch); margin: 10px 0 0; text-wrap: pretty; }
+.scriptLine + .scriptLine { margin-top: 18px; }
+.scriptCue { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid var(--seam); font-size: 14px; color: var(--dim); }
+
+.matches { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 15px; }
+.matches li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.matches li span:last-child { font-size: 13px; text-align: right; }
+
+.settings { display: grid; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--seam); }
+.fold { display: grid; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--seam); }
+.fold > summary { cursor: pointer; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.setting input[type="checkbox"] { width: 24px; height: 24px; margin: 0 12px 0 0; accent-color: var(--brass); }
+.num { width: 88px; text-align: center; }
+
+.codes { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.codeRow { border: 1px solid var(--seam); border-radius: var(--radius-sm); padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.codeHead { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; }
+.codeText { font-size: 14px; color: var(--parch-2); user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
+
+.teams { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.teams li { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--glass); border: 1px solid var(--etched); }
+.won { outline: 1px solid var(--brass); outline-offset: -1px; }
+
+.q { font-weight: 800; font-size: 18px; }
+.answers { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 2px; }
+.scoreboard { margin: 4px 0 0; padding-left: 22px; }
+.clock { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 4ch; }
+.clock[data-paused] { color: var(--dim); }
+.clock[data-done] { color: var(--amber); }
+
+.holders { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.holders li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+.votes { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 2px; }
+.lockins { list-style: none; margin: 8px 0 12px; padding: 0; columns: 2; font-size: 16px; }
+
+.safety { border-style: dashed; }
+
+.allegiance { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin-top: 10px; }
+.allegianceH { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); margin: 0 0 6px; }
+.allegianceList { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 16px; }
+.allegianceList li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.allegianceList li > span:first-child, .overList li > span:first-child, .holders li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.allegianceList li .muted { flex: none; }
+.allegianceList li .muted { font-size: 13px; }
+.outRow { color: var(--parch-2); text-decoration: line-through; text-decoration-color: var(--seam); }
+@media (max-width: 340px) { .allegiance { grid-template-columns: 1fr; } }
+
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(11, 10, 9, 0.97); border-top: 1px solid var(--seam);
+  padding: 12px max(var(--gutter-r), calc((100vw - 640px) / 2 + 16px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(var(--gutter-l), calc((100vw - 640px) / 2 + 16px));
+}
+.barRow { display: flex; gap: 10px; align-items: stretch; }
+.barMain { flex: 1; min-width: 0; }
+.undoWrap { position: relative; display: flex; flex: none; }
+.undoHint {
+  position: absolute; left: 0; bottom: calc(100% + 18px); margin: 0; padding: 6px 10px; white-space: nowrap;
+  background: var(--velvet); border: 1px solid #a3313a; border-radius: var(--radius); font-size: 14px;
+}
+.undo { flex: none; width: 112px; padding-left: 10px; padding-right: 10px; font-size: 16px; line-height: 1.15; }
+.barHint { text-align: center; color: var(--dim); min-height: 56px; display: grid; place-items: center; }
+
+/* Charades: two thumb-sized calls, Got it in gold. */
+.charHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 700; font-size: 18px; }
+.charEcho { font-size: 15px; color: var(--dim); }
+.charEcho strong { color: var(--parch-2); font-weight: 600; }
+.charCalls { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }
+.charCall { min-height: 88px; font-size: 22px; font-weight: 800; }
+.charScores { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 16px; }
+.charScores li { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--glass); border: 1px solid var(--etched); font-variant-numeric: tabular-nums; }
+
+/* The settings in force during play: read-only, label and value. */
+.readSettings { margin: 10px 0 0; display: grid; gap: 6px; }
+.readSettings div { display: flex; justify-content: space-between; gap: 12px; }
+.readSettings dt { color: var(--parch-2); }
+.readSettings dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* The Traitors' sticker card, quoted as their phones show it. */
+.sideCard { font-family: var(--f-italic); font-style: italic; font-size: 19px; line-height: 1.45; border-left: 2px solid var(--blood-2); padding-left: 12px; margin: 0 0 8px; }
+
+/* Trivia's final board: everyone who played, in columns. */
+.finalBoard { list-style: none; margin: 8px 0 0; padding: 0; columns: 2; column-gap: 16px; font-size: 15px; }
+.finalBoard li { break-inside: avoid; padding: 2px 0; }
+
+/* Game over: who is still standing, and who went out when. */
+.overList { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.overList li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: var(--radius-sm); }
+.standing { border: 1px solid var(--brass); background: var(--glass); font-weight: 700; }
+.standingTag { color: var(--brass-2); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.fallen { color: var(--parch-2); opacity: 0.7; }
+
+/* A select and its button: the select takes the row when the panel is narrow, so a long name shows whole.
+   Giving a token always puts the player on a row of their own, the token and Give below it. */
+.pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+@container (min-width: 540px) { .pick { grid-template-columns: minmax(0, 1fr) auto; } }
+.give { display: grid; gap: 8px; margin-top: 10px; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "player player" "kind give"; }
+.give > :nth-child(1) { grid-area: kind; min-width: 8.5em; }
+.give > :nth-child(2) { grid-area: player; }
+.give > :nth-child(3) { grid-area: give; }
+
+/* Phone order. Stage panels keep their source order among themselves. */
+.script { order: 2; }
+.panels > * { order: 3; }
+.oTokens { order: 4; }
+.oSettings { order: 5; }
+.oCodes { order: 6; }
+.oAllegiance { order: 7; }
+.page .safety { order: 8; }
+
+/* Tablet: two columns. The script holds still on the left and scrolls on its own; the header, the
+   stage, and the bar run down the right, the bar pinned to the bottom edge whatever the stage. */
+@media (min-width: 768px) {
+  .page {
+    max-width: 1440px; min-height: 100dvh;
+    display: grid; column-gap: 24px; row-gap: 0; align-items: start;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas: "read head" "read off" "read do" "read bar";
+    padding: 0 var(--gutter-r) 0 var(--gutter-l);
+    --toast-bottom: 112px;
+  }
+  .header { grid-area: head; padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+  .offline { grid-area: off; margin-top: 10px; }
+  .readCol {
+    grid-area: read; display: flex; flex-direction: column; gap: 14px;
+    position: sticky; top: 0; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
+    /* Room for focus rings inside the scroller. */
+    margin: 0 -4px; padding: calc(16px + env(safe-area-inset-top, 0px)) 4px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .panels { grid-area: do; display: grid; gap: 14px; padding: 14px 0 20px; }
+  .readCol > *, .panels > * { order: 0; }
+  .bar {
+    grid-area: bar; align-self: end; position: sticky; left: auto; right: auto; bottom: 0;
+    padding: 12px 0 calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .bar :global(.btn.big) { min-height: 64px; font-size: 20px; }
+  .undo { width: 128px; }
+  .barHint { min-height: 64px; }
+  .page :global(.toast) { left: auto; right: var(--gutter-r); transform: none; max-width: min(45vw, 520px); }
+  .scriptLine { font-size: 24px; }
+  .script { padding: 18px 22px 20px; }
+}
+@media (min-width: 1100px) and (orientation: landscape) {
+  .page { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 28px; }
+  .scriptLine { font-size: 26px; }
+}
+@media (min-width: 1400px) {
+  .page :global(.toast) { right: calc((100vw - 1440px) / 2 + var(--gutter-r)); }
+}

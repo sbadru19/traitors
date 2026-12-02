@@ -1,0 +1,245 @@
+/* Phone: one hand, dim room. Big targets, no clutter. The wax seal is the one bold object. */
+
+.loading { min-height: 100dvh; display: grid; place-content: center; gap: 8px; text-align: center; }
+
+.page {
+  min-height: 100dvh; max-width: 560px; margin: 0 auto;
+  padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+}
+.header {
+  position: sticky; top: 0; z-index: 10; background: rgba(11, 10, 9, 0.94); backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--seam);
+  padding: calc(12px + env(safe-area-inset-top, 0px)) var(--gutter-r) 12px var(--gutter-l);
+}
+.headTop { display: flex; align-items: center; gap: 12px; }
+.who { flex: 1; min-width: 0; }
+.name {
+  /* 1.3, not tighter: Cinzel's caps overshoot a 1.15 line box and overflow: hidden shaved their tops. */
+  font-family: var(--f-display); font-weight: 600; font-size: 21px; line-height: 1.3; letter-spacing: 0.08em;
+  text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Stage, then any Shield or Dagger badge on the same line, wrapping under it on a narrow phone. */
+.stageRow { margin-top: 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.stage { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); font-weight: 700; }
+.status { margin-top: 8px; font-size: 15px; color: var(--parch-2); display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
+.badge {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; border-radius: 2px;
+  padding: 1px 7px; border: 1px solid; line-height: 1.4; white-space: nowrap;
+}
+.shield { color: var(--loch); border-color: rgba(143, 179, 163, 0.45); }
+.dagger { color: var(--brass); border-color: var(--seam); }
+
+.body { padding: 18px var(--gutter-r) 0 var(--gutter-l); display: grid; gap: 22px; }
+
+/* The task in front of you: a slate card, double-framed in brass. */
+.card {
+  border: 1px solid var(--seam); border-radius: var(--radius); background: var(--oak); padding: 22px 18px;
+  box-shadow: var(--frame-inset);
+}
+/* Supporting sections (team, notes) sit on the ground with one rule above, so the task leads. */
+/* An eyebrow labels what follows it, so it keeps a small gap rather than touching it. */
+.card > :global(.eyebrow), .quiet > :global(.eyebrow) { margin-bottom: 6px; }
+.quiet { border: 0; border-top: 1px solid var(--seam); border-radius: 0; background: none; box-shadow: none; padding: 16px 2px 0; }
+.center { text-align: center; }
+.h { font-size: 22px; line-height: 1.25; letter-spacing: 0.08em; margin-bottom: 10px; }
+.msg { color: var(--parch-2); }
+.mission { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--seam); display: grid; gap: 6px; }
+/* Traitor-only side mission: same slate as every other card, so it can't glow across the room. */
+.side { border-color: var(--seam); }
+.actionRow { margin-top: 20px; min-height: 56px; display: flex; align-items: center; justify-content: center; }
+.twoUp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+
+/* People as chalk slates: vote, night, ghost. */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 18px; }
+.person {
+  --frame-gap: var(--glass);
+  min-height: 64px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid rgba(242, 234, 224, 0.16);
+  background: var(--glass); box-shadow: var(--frame-inset); color: var(--chalk);
+  font-family: var(--f-italic); font-style: italic; font-weight: 600; font-size: 22px; line-height: 1.15;
+  cursor: pointer; text-align: center; -webkit-tap-highlight-color: transparent; overflow-wrap: anywhere;
+  transition: transform var(--t-ui) var(--ease), border-color var(--t-ui) var(--ease), background var(--t-ui) var(--ease);
+}
+.person:active:not([disabled]) { transform: scale(0.97); }
+/* Chosen: the slate lifts and takes a gold frame. */
+.personOn {
+  --frame-gap: var(--oak-2);
+  border-color: var(--brass); background: var(--oak-2); color: var(--parch); transform: translateY(-3px);
+  box-shadow: inset 0 0 0 3px var(--oak-2), inset 0 0 0 4px var(--brass);
+}
+.person[disabled] { opacity: 0.5; cursor: default; }
+/* Traitors at night: a Shield holder can't be chosen. Quiet, so it can't be read across the room. */
+.personShield { border-style: dashed; }
+.shieldMark {
+  display: block; margin-top: 4px; font-family: var(--f-body); font-style: normal; font-size: 12px; font-weight: 700;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim);
+}
+
+.teamPicks { margin-top: 16px; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--seam); }
+.teamPicks ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+
+.toggle { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; border: 1px solid var(--seam); border-radius: var(--radius); overflow: hidden; }
+.toggleBtn { min-height: 48px; background: transparent; border: 0; color: var(--dim); font-weight: 700; cursor: pointer; }
+.toggleOn { background: var(--oak-2); color: var(--parch); box-shadow: inset 0 -2px 0 var(--brass); }
+
+/* "Locked in" stamp */
+.stamp {
+  display: inline-block; font-family: var(--f-display); font-weight: 700; font-size: 22px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--blood-2); border: 3px double var(--blood-2); border-radius: 2px;
+  padding: 4px 16px 3px 18px; transform: rotate(-5deg);
+  animation: stamp 440ms both;
+}
+.stamp + p { margin-top: 16px; }
+/* The stamp comes down, presses past flat, and lifts to rest. */
+@keyframes stamp {
+  0% { opacity: 0; transform: rotate(-5deg) scale(1.4); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  52% { opacity: 1; transform: rotate(-5deg) scale(0.95); animation-timing-function: var(--ease); }
+  100% { opacity: 1; transform: rotate(-5deg) scale(1); }
+}
+
+/* ---------- Wax: shared by the role seal and the hold-to-confirm ---------- */
+.wax, .holdWax {
+  position: absolute; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 36% 30%, #b03440, var(--blood) 48%, #4a0a12 100%);
+  box-shadow: inset 0 -3px 8px rgba(0, 0, 0, 0.5), inset 0 2px 4px rgba(255, 210, 200, 0.16);
+  transition: transform 160ms var(--ease);
+}
+/* Embossed ring pressed into the wax. */
+.wax::before, .holdWax::before {
+  content: ""; position: absolute; inset: 13%; border-radius: 50%;
+  border: 1px solid rgba(20, 2, 4, 0.55);
+  box-shadow: 0 1px 0 rgba(255, 200, 190, 0.18), inset 0 1px 0 rgba(255, 200, 190, 0.14);
+}
+
+/* Specular light on the wax. Pressing tilts the seal under it, so the highlight slides toward the centre
+   over exactly the hold's length and springs back on release. Every phone's seal is identical. */
+.wax::after, .holdWax::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(26% 20% at 33% 25%, rgba(255, 230, 222, 0.36), rgba(255, 230, 222, 0));
+  transition: transform 220ms var(--ease), opacity 220ms var(--ease);
+}
+.sealHolding .wax::after { transform: translate(15%, 17%) scale(1.15); opacity: 0.65; transition: transform 0.8s linear, opacity 0.8s linear; }
+.holdOn .holdWax::after { transform: translate(15%, 17%) scale(1.15); opacity: 0.65; transition: transform 1.2s linear, opacity 1.2s linear; }
+
+/* The role seal */
+.sealWrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.sealBig { margin: 26px 0 20px; }
+.seal {
+  --size: 52px; width: var(--size); height: var(--size); position: relative; border: 0; padding: 0; background: none;
+  border-radius: 50%; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.sealBig .seal { --size: 172px; }
+.ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ringTrack { fill: none; stroke: rgba(200, 162, 83, 0.22); stroke-width: 3; }
+.ringFill { fill: none; stroke: var(--brass-2); stroke-width: 3; stroke-linecap: butt; transition: stroke-dashoffset 200ms var(--ease); }
+.sealHolding .ringFill { transition: stroke-dashoffset 0.8s linear; }
+.wax { inset: 12%; }
+.sealHolding .wax { transform: scale(0.95); }
+.waxMark { position: relative; font-family: var(--f-display); color: rgba(255, 214, 200, 0.62); font-size: calc(var(--size) * 0.34); line-height: 1; text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 190, 180, 0.12); }
+.sealHint { font-size: 12px; color: var(--faint); letter-spacing: 0.08em; text-transform: uppercase; }
+/* In the header the hint sits beside the seal, two short lines, so the name keeps its width and the header stays low. */
+.sealWrap:not(.sealBig) { flex-direction: row-reverse; gap: 8px; flex: none; }
+.sealWrap:not(.sealBig) .sealHint { max-width: 6em; text-align: right; line-height: 1.3; }
+.sealBig .sealHint { font-size: 14px; margin-top: 12px; color: var(--dim); }
+
+.roleCard {
+  position: fixed; left: 50%; top: 50%; z-index: 40; width: min(88vw, 400px); transform: translate(-50%, -60%);
+  pointer-events: none; text-align: center; border-radius: var(--radius); padding: 30px 22px 24px;
+  /* Both roles share one card: only the word changes colour, so a glance across the room reads nothing. */
+  background: var(--oak); border: 1px solid var(--brass); --frame-gap: var(--oak);
+  box-shadow: var(--frame-inset), 0 0 0 100vmax rgba(11, 10, 9, 0.84);
+  animation: roleIn 800ms var(--ease) both;
+}
+@keyframes roleIn { from { opacity: 0; transform: translate(-50%, -56%); } }
+.roleName { font-family: var(--f-display); font-weight: 700; font-size: 38px; line-height: 1.1; letter-spacing: 0.1em; text-transform: uppercase; margin: 8px 0 14px; }
+.roleTraitor .roleName { color: var(--blood-2); }
+.roleFaithful .roleName { color: var(--loch); }
+.roleTeam ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; font-family: var(--f-italic); font-style: italic; font-weight: 600; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.roleRelease { margin-top: 20px; font-size: 12px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.12em; }
+.outName { color: var(--faint); text-decoration: line-through; text-decoration-color: rgba(232, 135, 124, 0.6); }
+
+/* Hold to confirm: the wax seal confirmation, 1.2 s. */
+.hold {
+  width: 100%; min-height: 76px; display: flex; align-items: center; gap: 16px; padding: 10px 18px 10px 12px;
+  border: 1px solid var(--seam); border-radius: var(--radius); background: var(--glass); color: var(--parch);
+  --frame-gap: var(--glass); box-shadow: var(--frame-inset); text-align: left; cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  transition: border-color var(--t-ui) var(--ease);
+}
+@media (hover: hover) { .hold:not([disabled]):hover { border-color: var(--brass); } }
+.hold[disabled] { opacity: 0.45; cursor: not-allowed; }
+.holdSeal { position: relative; flex: none; width: 56px; height: 56px; }
+.holdSeal .ring { inset: 0; }
+.holdSeal .ringFill { stroke: var(--brass-2); }
+.holdOn .ringFill { transition: stroke-dashoffset 1.2s linear; }
+.holdWax { inset: 9px; }
+.holdOn .holdWax { transform: scale(0.92); }
+.holdText { display: grid; gap: 2px; }
+.holdLabel { font-weight: 700; font-size: 18px; }
+.holdHint { font-size: 13px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
+.holdOn .holdHint { color: var(--brass-2); }
+
+/* Trivia */
+.triviaTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.clock { position: relative; width: 44px; height: 44px; display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+.clock svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.clockTrack { fill: none; stroke: var(--seam); stroke-width: 3; }
+.clockFill { fill: none; stroke: var(--brass); stroke-width: 3; transition: stroke-dashoffset 0.1s linear; }
+.clockLow { stroke: var(--amber); }
+.q { font-family: var(--f-body); font-weight: 700; font-size: 20px; line-height: 1.3; margin: 12px 0 14px; letter-spacing: 0; text-transform: none; }
+.answers { display: grid; gap: 8px; }
+.answer {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; text-align: left; overflow-wrap: anywhere;
+  border-radius: var(--radius-sm); border: 1px solid var(--seam); background: var(--glass); color: var(--parch);
+  font-size: 18px; font-weight: 600; cursor: pointer;
+  transition: transform 160ms var(--ease), background var(--t-ui) var(--ease), border-color var(--t-ui) var(--ease);
+}
+.answer:active:not([disabled]) { transform: scale(0.97); }
+.answer[disabled] { cursor: default; }
+.letter {
+  flex: none; width: 32px; height: 32px; border-radius: 2px; display: grid; place-items: center;
+  border: 1px solid var(--seam); color: var(--brass); font-family: var(--f-display); font-weight: 700; font-size: 15px;
+}
+.answerMine { border-color: var(--brass); background: var(--oak-2); }
+.answerRight { border-color: var(--loch); background: rgba(47, 74, 55, 0.55); }
+.answerWrong { border-color: #a3313a; background: rgba(122, 20, 30, 0.35); }
+.verdictRight { color: var(--loch); font-weight: 700; font-size: 18px; text-align: center; }
+.verdictWrong { color: var(--blood-2); font-weight: 700; font-size: 18px; text-align: center; }
+
+/* Ghost: frost creeps in from the edges, once. */
+.ghost { position: relative; }
+.ghost::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 30;
+  background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(190, 215, 230, 0.14) 85%, rgba(220, 235, 245, 0.22) 100%);
+  animation: frost var(--t-rite) var(--ease) both;
+}
+@keyframes frost { from { opacity: 0; } }
+.ghost .name { color: #c9d6dc; }
+
+.roster { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--seam); }
+.roster ul { list-style: none; padding: 0; margin: 8px 0 0; columns: 2; column-gap: 16px; font-size: 15px; }
+.roster li { break-inside: avoid; padding: 2px 0; display: flex; flex-wrap: wrap; column-gap: 0.25em; overflow-wrap: anywhere; }
+/* The status drops under the name as one piece instead of breaking mid-phrase in a narrow column. */
+.roster li > span { font-size: 14px; }
+.reveal { margin-top: 20px; }
+.reveal ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; font-size: 17px; }
+
+/* Notes: the same panel on every phone. Input on its own line so the placeholder never clips. */
+.notesList { list-style: none; margin: 10px 0 12px; padding: 0; max-height: 260px; overflow-y: auto; display: grid; gap: 8px; overscroll-behavior: contain; }
+/* Scrolled, the thread fades in under the label rather than starting on a sliced bubble. */
+.notesList { padding-top: 8px; mask-image: linear-gradient(to bottom, transparent, #000 14px); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px); }
+.notesList li { background: var(--oak); border: 1px solid var(--etched); border-radius: var(--radius-sm); padding: 8px 12px; max-width: 88%; overflow-wrap: anywhere; }
+.notesMine { justify-self: end; }
+.notesFrom { display: block; font-size: 12px; font-weight: 700; color: var(--brass); letter-spacing: 0.06em; }
+.notesForm { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.notesForm input { min-width: 0; }
+.notesForm button { justify-self: end; min-width: 112px; }
+
+/* Log out: quiet, at the very bottom, two taps. The guest stays in the game. */
+/* The page already pads for the home indicator; this adds no second safe-area inset. */
+.logout { padding: 8px 0 12px; display: grid; gap: 10px; justify-items: start; }
+.logoutLink {
+  min-height: 44px; min-width: 44px; background: none; border: 0; padding: 0; color: var(--dim); font: inherit; font-size: 14px;
+  letter-spacing: 0.04em; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.logoutRow { display: flex; gap: 10px; }

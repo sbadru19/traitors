@@ -1,0 +1,345 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { post } from "@/lib/client";
+import { DEFAULT_SETTINGS, missionById, sideMissionDef } from "@/lib/content";
+import { TRIVIA_CATEGORIES } from "@/lib/trivia-bank";
+import { slugify } from "@/lib/engine";
+import type { Settings } from "@/lib/types";
+import { useToast } from "../Toast";
+import s from "./new.module.css";
+import { MissionPicker, NumberSettings, PlaylistField, SideMissionPicker, suggestTraitors, TriviaPicker } from "./pickers";
+
+const STEPS = ["Name", "Players", "Missions", "Secret missions", "Trivia", "Rules", "Create"] as const;
+const DRAFT_KEY = "traitors.newGame";
+
+interface Draft {
+  title: string;
+  slug: string;
+  slugTouched: boolean;
+  names: string;
+  settings: Settings;
+}
+const fresh = (): Draft => ({ title: "", slug: "", slugTouched: false, names: "", settings: { ...DEFAULT_SETTINGS } });
+
+const splitNames = (t: string) =>
+  t
+    .split(/[\n,]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+type Created = { id: string; host: string; tv: string };
+
+/**
+ * The setup wizard. One screen a step; the draft survives a refresh. The last step creates the game
+ * and shows the host link and the TV link before opening the host screen, since the host link is
+ * the only way back in.
+ */
+export default function NewGame() {
+  const router = useRouter();
+  const { show: toast, node: toastNode } = useToast();
+  const [step, setStep] = useState(0);
+  const [d, setD] = useState<Draft>(fresh);
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState<Created | null>(null);
+  const [origin, setOrigin] = useState("");
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<Draft>;
+        setD({ ...fresh(), ...saved, settings: { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) } });
+      }
+    } catch {
+      /* a bad draft is just a fresh one */
+    }
+  }, []);
+  useEffect(() => {
+    if (created) return;
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+    } catch {
+      /* private mode, fine */
+    }
+  }, [d, created]);
+
+  const names = useMemo(() => splitNames(d.names), [d.names]);
+  const patch = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
+  const setSettings = (p: Partial<Settings>) => setD((x) => ({ ...x, settings: { ...x.settings, ...p } }));
+  const hasTrivia = d.settings.missions.includes("trivia");
+  const hasTune = d.settings.missions.includes("tune");
+
+  /** The steps that apply: Trivia only when the Trivia Sprint is on. */
+  const steps = STEPS.filter((x) => x !== "Trivia" || hasTrivia);
+  const at = steps[Math.min(step, steps.length - 1)];
+  const slugOk = /^[a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9])$/.test(d.slug);
+
+  function problem(): string | null {
+    switch (at) {
+      case "Name":
+        if (!d.title.trim()) return "Give the game a name.";
+        if (!slugOk) return "The address needs 3 to 24 letters, numbers, or hyphens.";
+        return null;
+      case "Players":
+        if (names.length < 5) return `Add at least 5 players (${names.length} so far).`;
+        if (names.length > 40) return "This game supports up to 40 players.";
+        return null;
+      case "Missions":
+        return d.settings.missions.length ? null : "Pick at least one mission.";
+      case "Rules":
+        if (d.settings.traitors >= names.length / 2) return "Use fewer Traitors than half the players.";
+        return null;
+      default:
+        return null;
+    }
+  }
+  const blocker = problem();
+
+  function next() {
+    if (blocker) return toast(blocker);
+    // Leaving the Players step suggests a Traitor count for the room, unless the host already set one.
+    if (at === "Players" && d.settings.traitors === DEFAULT_SETTINGS.traitors) setSettings({ traitors: suggestTraitors(names.length) });
+    setStep((x) => Math.min(x + 1, steps.length - 1));
+  }
+
+  async function create() {
+    if (busy) return;
+    setBusy(true);
+    const r = (await post("/api/games", { slug: d.slug, names, settings: d.settings })) as {
+      ok: boolean; error?: string; id?: string; host?: string; tv?: string;
+    };
+    setBusy(false);
+    if (!r.ok || !r.id || !r.host || !r.tv) return toast(r.error ?? "That didn't work. Try again.");
+    try {
+      window.localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* fine */
+    }
+    setCreated({ id: r.id, host: r.host, tv: r.tv });
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Copied.", "info");
+    } catch {
+      toast("Couldn't copy. Press and hold the link to copy it instead.");
+    }
+  }
+
+  if (created) {
+    const hostUrl = origin + created.host;
+    const tvUrl = origin + created.tv;
+    return (
+      <main className={s.page}>
+        <div className="candle" aria-hidden />
+        <p className="eyebrow">Your game is ready</p>
+        <h1 className={s.h1}>{d.title}</h1>
+        <section className={s.panel}>
+          <h2 className={s.h2}>Save your host link</h2>
+          <p className="muted">
+            This link is the only way into your host screen from another phone, or after you clear your browser. Copy it somewhere safe now. It also
+            appears on the host screen under Links.
+          </p>
+          <p className={s.linkBox}>{hostUrl}</p>
+          <button className="btn block" onClick={() => copy(hostUrl)}>
+            Copy the host link
+          </button>
+        </section>
+        <section className={s.panel}>
+          <h2 className={s.h2}>The TV link</h2>
+          <p className="muted">Open this on the laptop or device plugged into the TV. It shows the room everything public and nothing secret.</p>
+          <p className={s.linkBox}>{tvUrl}</p>
+          <button className="btn block" onClick={() => copy(tvUrl)}>
+            Copy the TV link
+          </button>
+        </section>
+        <button className="btn primary big block" onClick={() => router.replace(`/${created.id}/host`)}>
+          Open the host screen
+        </button>
+        {toastNode}
+      </main>
+    );
+  }
+
+  return (
+    <main className={s.page}>
+      <div className="candle" aria-hidden />
+      <p className="eyebrow">New game</p>
+      <ol className={s.steps} aria-label="Steps">
+        {steps.map((x, i) => (
+          <li key={x} className={i === step ? s.stepOn : i < step ? s.stepDone : ""}>
+            <button type="button" className={s.stepBtn} disabled={i > step} onClick={() => setStep(i)}>
+              {x}
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      {at === "Name" && (
+        <section className={s.panel}>
+          <h1 className={s.h1}>Name the game</h1>
+          <label className="lbl" htmlFor="title">
+            What the TV calls it
+          </label>
+          <input
+            id="title"
+            className="field"
+            value={d.title}
+            maxLength={40}
+            placeholder="Sameer's Traitors"
+            autoFocus
+            onChange={(e) => {
+              const title = e.target.value;
+              // "Sameer's Traitors" suggests the address "sameer".
+              const first = slugify((title.trim().split(/\s+/)[0] ?? "").replace(/['’]s?$/i, ""));
+              patch({ title, slug: d.slugTouched ? d.slug : first, settings: { ...d.settings, title } });
+            }}
+          />
+          <label className="lbl" htmlFor="slug" style={{ marginTop: 16 }}>
+            Its address
+          </label>
+          <div className={s.slugRow}>
+            <span className={s.slugHost}>{origin.replace(/^https?:\/\//, "") || "…"}/</span>
+            <input
+              id="slug"
+              className={`field ${s.slugField}`}
+              value={d.slug}
+              maxLength={24}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="sameer"
+              onChange={(e) => patch({ slug: slugify(e.target.value), slugTouched: true })}
+            />
+          </div>
+          <p className={s.hint}>Your guests see this on the TV and in their codes. Short and easy to type wins. Letters, numbers, and hyphens.</p>
+        </section>
+      )}
+
+      {at === "Players" && (
+        <section className={s.panel}>
+          <h1 className={s.h1}>Who&apos;s playing</h1>
+          <label className="lbl" htmlFor="names">
+            Guest names, one per line ({names.length})
+          </label>
+          <textarea id="names" className="field" rows={10} value={d.names} autoFocus placeholder={"Maya\nBen\nCarla\nDev\n…"} onChange={(e) => patch({ names: e.target.value })} />
+          <p className={s.hint}>
+            First names are enough, as long as no two match. Each guest gets a private code. Hosts don&apos;t play: leave yourself off the list.
+          </p>
+        </section>
+      )}
+
+      {at === "Missions" && (
+        <section className={s.panel}>
+          <h1 className={s.h1}>Missions</h1>
+          <p className="muted">One mission a round, in the order you check them. Winners get Shields and the Dagger. A mission never repeats, so pick at least as many as you have rounds.</p>
+          <MissionPicker value={d.settings.missions} onChange={(missions) => setSettings({ missions })} />
+        </section>
+      )}
+
+      {at === "Secret missions" && (
+        <section className={s.panel}>
+          <h1 className={s.h1}>Murder in plain sight</h1>
+          <p className="muted">
+            From round 2, one Traitor gets a secret task each round: pull it off on a Faithful before the Round Table, and that player is out on the
+            spot. The room hears about it only when the table opens.
+          </p>
+          <SideMissionPicker
+            rounds={d.settings.rounds}
+            value={d.settings.sideMissions}
+            onChange={(sideMissions) => setSettings({ sideMissions })}
+            watcher={d.settings.watcher}
+            onWatcher={(watcher) => setSettings({ watcher })}
+          />
+        </section>
+      )}
+
+      {at === "Trivia" && (
+        <section className={s.panel}>
+          <h1 className={s.h1}>Trivia categories</h1>
+          <p className="muted">The Trivia Sprint draws ten questions from the categories you pick. Every category is written for a table of mixed ages.</p>
+          <TriviaPicker value={d.settings.triviaCategories} onChange={(triviaCategories) => setSettings({ triviaCategories })} />
+        </section>
+      )}
+
+      {at === "Rules" && (
+        <section className={s.panel}>
+          <h1 className={s.h1}>Rules</h1>
+          <p className="muted">The defaults run a good night for {names.length} players. Change what you like; you can still adjust these from the host screen before roles are dealt.</p>
+          <NumberSettings value={d.settings} onChange={setSettings} players={names.length} />
+          {hasTune && (
+            <div style={{ marginTop: 18 }}>
+              <PlaylistField value={d.settings.playlistUrl} onChange={(playlistUrl) => setSettings({ playlistUrl })} />
+            </div>
+          )}
+        </section>
+      )}
+
+      {at === "Create" && (
+        <section className={s.panel}>
+          <h1 className={s.h1}>Ready?</h1>
+          <dl className={s.review}>
+            <div>
+              <dt>Game</dt>
+              <dd>
+                {d.title} · {origin.replace(/^https?:\/\//, "")}/{d.slug}
+              </dd>
+            </div>
+            <div>
+              <dt>Players</dt>
+              <dd>
+                {names.length}: {names.join(", ")}
+              </dd>
+            </div>
+            <div>
+              <dt>Missions</dt>
+              <dd>{d.settings.missions.map((id) => missionById(id)?.name ?? id).join(", ")}</dd>
+            </div>
+            <div>
+              <dt>Secret missions</dt>
+              <dd>
+                {d.settings.sideMissions.filter(Boolean).length
+                  ? d.settings.sideMissions.map((x, i) => (x ? `round ${i + 2}: ${sideMissionDef(x)?.name.toLowerCase() ?? x}` : null)).filter(Boolean).join(", ")
+                  : "none"}
+                {d.settings.sideMissions.filter(Boolean).length ? ` · watched by ${d.settings.watcher || "you"}` : ""}
+              </dd>
+            </div>
+            {hasTrivia && (
+              <div>
+                <dt>Trivia</dt>
+                <dd>{d.settings.triviaCategories.length ? d.settings.triviaCategories.map((id) => TRIVIA_CATEGORIES.find((c) => c.id === id)?.name ?? id).join(", ") : "every category"}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Rules</dt>
+              <dd>
+                {d.settings.traitors} Traitors · {d.settings.murders} murders a night · {d.settings.banishments} banished a table · {d.settings.rounds} rounds · Fire at{" "}
+                {d.settings.endgameAt} left
+              </dd>
+            </div>
+          </dl>
+          <p className="muted">Creating the game makes every guest&apos;s code and your host link. You can still edit names and settings before you deal the roles.</p>
+        </section>
+      )}
+
+      <div className={s.bar}>
+        <button type="button" className="btn big" disabled={step === 0 || busy} onClick={() => setStep((x) => Math.max(0, x - 1))}>
+          Back
+        </button>
+        {at === "Create" ? (
+          <button type="button" className={`btn primary big ${s.barMain}`} disabled={busy} onClick={create}>
+            {busy ? "Creating…" : "Create the game"}
+          </button>
+        ) : (
+          <button type="button" className={`btn primary big ${s.barMain}`} onClick={next}>
+            Next
+          </button>
+        )}
+      </div>
+      {toastNode}
+    </main>
+  );
+}
