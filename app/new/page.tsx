@@ -216,6 +216,10 @@ export default function NewGame() {
             />
           </div>
           <p className={s.hint}>Your guests see this on the TV and in their codes. Short and easy to type wins. Letters, numbers, and hyphens.</p>
+          <p className={s.hint}>
+            First time hosting? <a href="/how-to-host" target="_blank" rel="noreferrer">Read how to host</a> first: what you need in the room, the three
+            screens, and how the night runs.
+          </p>
         </section>
       )}
 

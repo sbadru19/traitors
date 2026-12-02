@@ -51,7 +51,7 @@ export function slugify(raw: string): string {
     .replace(/-+$/g, "");
 }
 /** Slugs that are routes of the app itself, so a game can never shadow one. */
-export const RESERVED_SLUGS = new Set(["api", "new", "play", "host", "tv", "j", "h", "t", "about", "help", "admin", "login", "_next", "favicon.ico"]);
+export const RESERVED_SLUGS = new Set(["api", "new", "play", "host", "tv", "j", "h", "t", "about", "help", "how-to-host", "guide", "admin", "login", "_next", "favicon.ico"]);
 
 export function shuffle<T>(a: T[], rng: Rng): T[] {
   const b = a.slice();

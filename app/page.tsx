@@ -21,6 +21,9 @@ export default function Landing() {
           Create a game
         </Link>
         <p className={s.foot}>
+          First time? <Link href="/how-to-host">Read how to host</Link>: what you need, the three screens, and how the night runs.
+        </p>
+        <p className={s.foot}>
           Already made one? <Link href="/host">Open your host screen</Link> · <Link href="/tv">Open the TV</Link>
         </p>
       </div>

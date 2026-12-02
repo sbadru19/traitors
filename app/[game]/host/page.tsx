@@ -341,6 +341,13 @@ function Links({ v, toast, collapsed }: { v: HostView; toast: (m: string, k?: "e
       <p className="lbl">Guests</p>
       <p className={s.codeText}>{guests}</p>
       <p className="muted">The TV shows this address and a QR code. Guests enter their own code there, or tap the link in their text.</p>
+      <p className="muted">
+        Not sure what comes next?{" "}
+        <a href="/how-to-host" target="_blank" rel="noreferrer">
+          Read how to host
+        </a>
+        .
+      </p>
     </div>
   );
   if (collapsed) {

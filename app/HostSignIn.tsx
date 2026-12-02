@@ -74,7 +74,7 @@ export function HostSignIn({
         </button>
       </form>
       <p className="muted" style={{ marginTop: 24 }}>
-        No game yet? <a href="/new">Create one</a>.
+        No game yet? <a href="/new">Create one</a>. New to hosting? <a href="/how-to-host">Read how to host</a>.
       </p>
     </main>
   );

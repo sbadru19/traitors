@@ -1,0 +1,29 @@
+.page { max-width: 720px; margin: 0 auto; padding: 40px var(--gutter-r) 80px var(--gutter-l); display: grid; gap: 36px; }
+.head { display: grid; gap: 12px; }
+.title { font-size: clamp(32px, 7vw, 46px); line-height: 1.05; letter-spacing: 0.08em; margin: 0; color: var(--parch); }
+.lede { font-size: 20px; line-height: 1.4; margin: 0; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 6px; font-size: 14px; }
+.toc a { color: var(--brass); text-decoration: none; border-bottom: 1px solid var(--seam); }
+.toc a:hover { border-color: var(--brass); }
+
+.section { display: grid; gap: 12px; }
+.section p { margin: 0; line-height: 1.5; color: var(--parch-2); }
+.h2 { font-size: 24px; letter-spacing: 0.1em; margin: 0; color: var(--parch); padding-top: 8px; border-top: 1px solid var(--seam); padding-top: 20px; }
+.h3 { font-size: 17px; letter-spacing: 0.06em; margin: 0 0 6px; color: var(--brass); }
+
+.list, .steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; line-height: 1.5; color: var(--parch-2); }
+.list strong, .steps strong, .faq dt { color: var(--parch); }
+.steps li::marker { color: var(--brass); font-weight: 700; }
+.section code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; color: var(--parch); background: var(--glass); padding: 1px 6px; border-radius: 3px; }
+
+.note { padding: 12px 14px; border-left: 2px solid var(--brass); background: var(--glass); border-radius: var(--radius-sm); }
+
+.cards { display: grid; gap: 12px; }
+.card { padding: 14px 16px; border: 1px solid var(--seam); border-radius: var(--radius); background: var(--glass); }
+
+.faq { margin: 0; display: grid; gap: 14px; }
+.faq dt { font-weight: 700; }
+.faq dd { margin: 4px 0 0; line-height: 1.5; color: var(--parch-2); }
+
+.cta { padding-top: 8px; }
+.cta :global(.btn) { text-decoration: none; display: inline-flex; align-items: center; }
