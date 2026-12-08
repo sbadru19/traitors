@@ -6,8 +6,8 @@ The hosted copy runs at [traitors.mithani.site](https://traitors.mithani.site). 
 
 ## How a night works
 
-1. **Create a game.** The setup wizard asks for the game's name and address, the guest names, which missions to offer, which secret missions the Traitors get, the trivia categories, and the rules. It hands back a **host PIN**: the host screen lives at `/<name>/host` and the PIN opens it on any phone. The TV lives at `/<name>/tv` and needs no sign-in.
-2. **Get everyone in.** Every guest gets a five-character code. The TV lobby shows each name with its code until that guest is in, so the room signs in off the big screen; the host can also text each guest their code, or print cards.
+1. **Create a game.** The setup wizard asks for the game's name and address, how guests get in, which missions to offer, which secret missions the Traitors get, the trivia categories, and the rules. It hands back a **host PIN**: the host screen lives at `/<name>/host` and the PIN opens it on any phone. The TV lives at `/<name>/tv` and needs no sign-in.
+2. **Get everyone in.** Two ways, chosen in the wizard. **Guests sign themselves in:** the TV shows a QR code, anyone who wants to play scans it and types their name, and the host closes sign-ups when the room is ready; the host screen then suggests the Traitors, murders, and banishments for that headcount. **The host lists the guests:** every guest gets a five-character code, and the TV lobby shows each name with its code until that guest is in; the host can also text the codes or print cards.
 3. **Play.** The host screen has a script to read aloud, one big button for whatever comes next, and Undo. The TV shows only what the room may see. Phones hold everything secret: roles, votes, night choices, Shields, the Dagger, and the Traitors' notes.
 4. **Done.** Start a second game with the same guests and codes, or close the game. Games close on their own a week after the host's last action.
 
@@ -19,7 +19,7 @@ The host picks any mix, in any order, and none repeats within a game.
 | --- | --- | --- |
 | Trivia Sprint | Phones | Nothing. Ten questions drawn from the trivia categories the host picked, fifteen seconds each. |
 | Flip Cup | Room | A long table and a plastic cup per player. |
-| Charades Relay | Room and TV | Space in front of the TV. Three teams act out food-themed films and shows. |
+| Charades Relay | Room and TV | Space in front of the TV. Three teams act out well-known films and shows. |
 | Heads Up | Room and TV | Space in front of the TV. Three teams describe everyday words. |
 | Name That Tune | Room | A speaker and Spotify. The host screen links the playlist and cues each song. |
 

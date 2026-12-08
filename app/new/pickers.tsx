@@ -1,5 +1,5 @@
 "use client";
-import { ALL_MISSIONS, SIDE_MISSION_DEFS, TUNE_PLAYLIST_URL } from "@/lib/content";
+import { ALL_MISSIONS, SIDE_MISSION_DEFS, suggestTraitors, TUNE_PLAYLIST_URL } from "@/lib/content";
 import { TRIVIA_CATEGORIES } from "@/lib/trivia-bank";
 import type { Settings } from "@/lib/types";
 import s from "./pickers.module.css";
@@ -19,8 +19,32 @@ export const SETTING_LABELS: { key: NumSetting; label: string; min: number; max:
   { key: "discussion", label: "Round Table discussion (minutes)", min: 1, max: 30, hint: "" },
 ];
 
-/** A sensible Traitor count for a room: about one in five, at least one, always fewer than half. */
-export const suggestTraitors = (players: number) => Math.max(1, Math.min(Math.floor((players - 1) / 2), Math.round(players / 5)));
+
+/** How guests get in: they sign themselves up at the door, or the host lists them and hands out codes. */
+export function JoinModePicker({ value, onChange }: { value: boolean; onChange: (selfJoin: boolean) => void }) {
+  const modes = [
+    { self: true, name: "Guests sign themselves in", how: "The TV shows a QR code. Anyone who wants to play scans it and types their name. You close sign-ups when the room is ready.", needs: "Best when you don't know who's playing until the night." },
+    { self: false, name: "I'll enter the names", how: "You list the guests now. Each one gets a private code, on the TV, by text, or on a printed card.", needs: "Best when the guest list is set." },
+  ];
+  return (
+    <ul className={s.cards} aria-label="How guests get in">
+      {modes.map((m) => (
+        <li key={String(m.self)}>
+          <label className={`${s.card} ${value === m.self ? s.on : ""}`}>
+            <input type="radio" name="join-mode" checked={value === m.self} onChange={() => onChange(m.self)} />
+            <span className={s.cardBody}>
+              <span className={s.cardHead}>
+                <strong>{m.name}</strong>
+              </span>
+              <span className={s.cardHow}>{m.how}</span>
+              <span className={s.cardNeeds}>{m.needs}</span>
+            </span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function MissionPicker({ value, onChange, disabled }: { value: string[]; onChange: (v: string[]) => void; disabled?: boolean }) {
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);

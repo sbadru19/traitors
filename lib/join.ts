@@ -1,5 +1,6 @@
+import { GameError } from "./engine";
 import { ipBucket } from "./http";
-import { Service, SIGNED_OUT_MESSAGE } from "./service";
+import { NO_GAME, Service, SIGNED_OUT_MESSAGE } from "./service";
 import { sign } from "./session";
 
 /** Upper-case and strip anything that can't be in a code, so "k7q-mx " still works. */
@@ -27,6 +28,34 @@ export async function joinWithCode(raw: string, ip: string, svc = new Service())
   await Promise.all([svc.refund("join", who), svc.refund("join", "all")]);
   if ("left" in hit) return { ok: false, status: 403, error: `${SIGNED_OUT_MESSAGE}.` };
   return { ok: true, token: sign({ g: hit.gid, p: hit.pid, s: hit.sess }), gid: hit.gid };
+}
+
+/** Sign-ups one address may send in ten minutes (a whole party shares one Wi-Fi address), and one game may take. */
+const SIGNUPS_PER_IP = 80;
+const SIGNUPS_PER_GAME = 240;
+
+/**
+ * POST /api/register: a guest signing up at a game's door by name. A phone that already holds a
+ * live seat in this game gets that seat again, so a second scan or a double tap never makes a
+ * second guest.
+ */
+export async function registerGuest(
+  game: string, rawName: string, ip: string, session: { g: string; p: string; s?: number } | null, svc = new Service(),
+): Promise<JoinResult> {
+  const gid = String(game ?? "").toLowerCase().trim().slice(0, 24);
+  if (session && session.g === gid) {
+    const me = (await svc.loadState(gid))?.players.find((p) => p.id === session.p);
+    if (me && me.status !== "left" && (me.sess ?? 0) === (session.s ?? 0)) return { ok: true, token: sign({ g: gid, p: me.id, s: me.sess ?? 0 }), gid };
+  }
+  if (!(await svc.allow("signup", ipBucket(ip), SIGNUPS_PER_IP, 600))) return SLOW;
+  if (!(await svc.allow(`signup:${gid}`, "all", SIGNUPS_PER_GAME, 600))) return SLOW;
+  try {
+    const r = await svc.register(gid, rawName);
+    return { ok: true, token: sign({ g: r.gid, p: r.pid, s: r.sess }), gid: r.gid };
+  } catch (e) {
+    if (e instanceof GameError) return { ok: false, status: e.message === NO_GAME ? 404 : 409, error: e.message };
+    throw e;
+  }
 }
 
 const PIN_MAX_FAILURES = 10;

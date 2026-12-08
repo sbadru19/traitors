@@ -3,7 +3,7 @@
  * guest. Nothing here calls the game API except reading /api/host/state for assertions.
  */
 import { expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { genericEulogy, genericSendoff } from "../lib/script";
+import { EULOGIES, SENDOFFS } from "../lib/script";
 
 
 /** Twenty guests, a full living room. */
@@ -38,8 +38,12 @@ export const NIGHT2: Partial<Settings> = { missions: ["trivia", "headsup", "tune
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export const exact = (s: string) => new RegExp(`^${escape(s)}$`);
 
+/** Whichever eulogy or send-off the game reads for this name: one of the list, by the game's place in it. */
+export const anyEulogy = (name: string) => new RegExp(EULOGIES.map((line) => escape(line(name))).join("|"));
+export const anySendoff = (name: string) => new RegExp(SENDOFFS.map((line) => escape(line(name))).join("|"));
+
 /** Long sentences from every eulogy and send-off. None may ever reach the TV or a phone. */
-export const DOSSIER_SENTENCES = NAMES.flatMap((n) => [genericEulogy(n), genericSendoff(n)])
+export const DOSSIER_SENTENCES = NAMES.flatMap((n) => [...EULOGIES, ...SENDOFFS].map((line) => line(n)))
   .flatMap((t) => t.split(/(?<=[.!?])\s+/))
   .filter((s) => s.length >= 25);
 

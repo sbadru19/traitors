@@ -21,6 +21,8 @@ function narration(v: TvView): string {
   const banished = v.rt.banished;
   switch (v.stage) {
     case "lobby":
+      if (v.signups === "open") return "Scan the code, type your first name on your phone, and take your seat.";
+      if (v.signups === "closed") return "Everyone who's playing is in. Keep your phone close.";
       return "Find your name on the screen, enter your code on your phone, and take your seat.";
     case "reveal":
       return LINES.welcome();
@@ -277,12 +279,22 @@ function Lobby({ v }: { v: TvView }) {
         <div className={s.qrRow}>
           {qr && <img src={qr} alt="QR code to join the game" className={s.qr} />}
           <div>
-            <p className={s.sub}>Find your name and code, then go to</p>
-            <p className={s.link}>{url}</p>
+            <p className={s.sub}>
+              {v.signups === "open" ? "Want to play? Scan this, or go to" : v.signups === "closed" ? "Sign-ups are closed." : "Find your name and code, then go to"}
+            </p>
           </div>
         </div>
+        <p className={s.link}>{url}</p>
         <p className={s.count}>
-          <Tally n={joined.length} /> of {v.players.length} in
+          {v.signups === "open" ? (
+            <>
+              <Tally n={v.players.length} /> in so far
+            </>
+          ) : (
+            <>
+              <Tally n={joined.length} /> of {v.players.length} in
+            </>
+          )}
         </p>
       </div>
       <ul className={s.nameGrid} aria-label="Guests and their codes">

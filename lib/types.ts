@@ -19,6 +19,8 @@ export interface Player {
   recruited: number | null;
   /** Bumped when the host signs this guest out or regenerates their code; older cookies stop working. */
   sess?: number;
+  /** True for a guest who signed up at the door by name, rather than one the host listed. */
+  self?: true;
 }
 
 export interface Settings {
@@ -43,6 +45,11 @@ export interface Settings {
   title: string;
   /** A Spotify playlist for Name That Tune. Empty means the house playlist. */
   playlistUrl: string;
+  /**
+   * Guests sign themselves in: they scan the TV's code and type their name, until the host closes
+   * sign-ups or deals. Off, the host lists the names and every guest gets a code. Missing on older games.
+   */
+  selfJoin: boolean;
 }
 
 export const TEAM_NAMES = ["Oak", "Ash", "Elm", "Yew", "Birch", "Rowan", "Hazel", "Alder"] as const;
@@ -276,6 +283,8 @@ export type HostAction =
   /** Close the game for good: handled by the service, never by `applyHost`. */
   | { type: "game.end" }
   | { type: "roster.set"; names: string[] }
+  /** One more name on the list, with a code of its own. For a guest who can't sign up at the door. */
+  | { type: "roster.add"; name: string }
   | { type: "roster.rename"; pid: string; name: string }
   | { type: "player.regenerateCode"; pid: string }
   | { type: "player.signOut"; pid: string }

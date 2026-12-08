@@ -11,6 +11,7 @@ export const settingsSchema = z.object({
   rounds: z.number().optional(),
   missions: ids.optional(), sideMissions: ids.optional(), watcher: z.string().max(60).optional(),
   triviaCategories: ids.optional(), title: z.string().max(80).optional(), playlistUrl: z.string().max(300).optional(),
+  selfJoin: z.boolean().optional(),
 });
 
 export const hostActionSchema = z.discriminatedUnion("type", [
@@ -19,6 +20,7 @@ export const hostActionSchema = z.discriminatedUnion("type", [
   /** Close the game for good: every key for it is deleted and its slug is free again. */
   z.object({ type: z.literal("game.end") }),
   z.object({ type: z.literal("roster.set"), names }),
+  z.object({ type: z.literal("roster.add"), name: z.string().max(60) }),
   z.object({ type: z.literal("roster.rename"), pid: id, name: z.string().max(60) }),
   z.object({ type: z.literal("player.regenerateCode"), pid: id }),
   z.object({ type: z.literal("player.signOut"), pid: id }),
@@ -90,3 +92,6 @@ export const createGameSchema = z.object({ slug: z.string().max(60), names, sett
 
 /** POST /api/host/login: the game's address and its host PIN. */
 export const loginSchema = z.object({ game: z.string().max(60), pin: z.string().max(20) });
+
+/** POST /api/register: a guest signing up at a game's door by name. */
+export const registerSchema = z.object({ game: z.string().max(60), name: z.string().max(60) });

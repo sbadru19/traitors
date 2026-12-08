@@ -9,7 +9,7 @@ import {
   alive, aliveTraitors, breakfastSteps, eligibleVoters, find, isEffectiveTraitor, liveSide, murderCount, nightTargets,
   pendingOfferFor, tallyShown, TUNE_CYCLES, tunePoints, tuneRunning, tuneScores, voteCandidates,
 } from "./engine";
-import { AWARDS_OUT, DEAL, genericEulogy, genericSendoff, MISSION_INTRO, MISSION_LINES, OPENERS, pick, TUNE_CLOSE, WELCOME, withCounts } from "./script";
+import { AWARDS_OUT, DEAL, eulogy, sendoff, MISSION_INTRO, MISSION_LINES, OPENERS, pick, TUNE_CLOSE, WELCOME, WELCOME_SIGNED_UP, withCounts } from "./script";
 import { missionsFor, relayFor } from "./packs";
 import { TRIVIA_SECONDS } from "./trivia";
 import type { CharadesState, GameState, Player, Role, Subs, TriviaAnswer } from "./types";
@@ -168,7 +168,12 @@ function hostScript(g: GameState): Script | null {
     if (!g.winner) return null;
     return { title: ALOUD, lines: [pick(g.winner === "faithful" ? OPENERS.winFaithful : OPENERS.winTraitors, 0)], cue: null };
   }
-  if (g.phase === "lobby") return { title: "Read aloud once everyone has joined", lines: WELCOME.map((l) => withCounts(l, g.settings)), cue: "Then tap Deal roles." };
+  if (g.phase === "lobby") {
+    // A room that signed itself up is already in; it hears what the phone is for, not how to get a code.
+    const signedUp = g.settings.selfJoin || g.players.some((p) => p.self);
+    const lines = WELCOME.map((l) => (signedUp && l.startsWith("How to get in.") ? WELCOME_SIGNED_UP : l));
+    return { title: "Read aloud once everyone has joined", lines: lines.map((l) => withCounts(l, g.settings)), cue: "Then tap Deal roles." };
+  }
   if (g.phase === "reveal") return { title: ALOUD, lines: DEAL, cue: "Wait until everyone has looked before the last two lines, then tap Start the game." };
   if (g.phase === "welcome")
     return { title: ALOUD, lines: ["The welcome is on the TV. Walk the room through it, then begin round 1."], cue: null };
@@ -188,7 +193,9 @@ function hostScript(g: GameState): Script | null {
     // One victim at a time: the eulogy of whoever is on the TV right now.
     if (!revealed) return { title: ALOUD, lines: [opener], cue: `Then reveal ${nextMurderLabel(0, total)}.` };
     const name = nameOf(g, n.murdered[revealed - 1]);
-    const lines = [genericEulogy(name)];
+    // Which murder of the game this is, so no eulogy is read twice in a night.
+    const earlier = g.players.filter((p) => p.out?.how === "murdered" && !n.murdered.includes(p.id)).length;
+    const lines = [eulogy(name, g.fireId, earlier + revealed - 1)];
     if (revealed < total) return { title: ALOUD, lines, cue: `Then reveal ${nextMurderLabel(revealed, total)}.` };
     if (shield) lines.push(pick(OPENERS.shieldHeld, r));
     lines.push(pick(total > 1 ? OPENERS.breakfastAfterPlural : OPENERS.breakfastAfterSingle, r));
@@ -207,7 +214,7 @@ function hostScript(g: GameState): Script | null {
     if (rt.stage === "banished")
       return {
         title: BEFORE,
-        lines: [withCounts(pick(OPENERS.banishBefore, rt.count + r - 1), g.settings), genericSendoff(p.name), pick(OPENERS.banishRevealCue, r)],
+        lines: [withCounts(pick(OPENERS.banishBefore, rt.count + r - 1), g.settings), sendoff(p.name, g.fireId, g.players.filter((x) => x.out?.how === "banished" && x.id !== p.id).length), pick(OPENERS.banishRevealCue, r)],
         cue: "Then tap Reveal allegiance.",
       };
     if (rt.stage === "revealed")
@@ -314,6 +321,11 @@ export function hostView(g: GameState, subs: Subs) {
     /** The missions this game offers, in order. */
     missions: missionsFor(g.settings).map((m) => ({ id: m.id, name: m.name })),
     phase: g.phase, step: g.step, round: g.round, settings: g.settings,
+    /**
+     * The door, in the lobby: "open" while guests may sign up by name, "closed" once the host has
+     * stopped taking names, null for a game whose host listed the guests (and after the deal).
+     */
+    signups: g.phase !== "lobby" ? null : g.settings.selfJoin ? ("open" as const) : g.players.some((p) => p.self) ? ("closed" as const) : null,
     inFireLoop: g.inFireLoop, fireMsg: g.fireMsg, missionId: g.missionId, usedMissions: g.usedMissions,
     mission: missionNow(g),
     stage: stageOf(g),
@@ -546,7 +558,11 @@ export function playerView(g: GameState, subs: Subs, pid: string) {
 
   const myTeamRow = g.phase === "play" ? g.teams.find((t) => t.members.includes(pid)) : undefined;
   return {
-    me: { id: me.id, name: me.name, status: me.status, out: me.out, shield: me.shield, dagger: me.dagger, role: g.phase === "lobby" ? null : me.role, effectiveTraitor: traitor, recruited: me.recruited },
+    me: {
+      id: me.id, name: me.name, status: me.status, out: me.out, shield: me.shield, dagger: me.dagger, role: g.phase === "lobby" ? null : me.role, effectiveTraitor: traitor, recruited: me.recruited,
+      /** The guest's own code, in the lobby only: what to type if this page closes. */
+      code: g.phase === "lobby" ? me.code : null,
+    },
     team,
     myTeam: myTeamRow ? { name: myTeamRow.name, members: myTeamRow.members.map((id) => nameOf(g, id)) } : null,
     charades: g.phase === "play" && g.step === "mission" && g.charades ? charadesForPhone(g.charades, myTeamRow?.name ?? null) : null,

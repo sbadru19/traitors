@@ -71,6 +71,10 @@ export const OPENERS = {
 };
 
 /** The welcome speech and the rules, read in the lobby once everyone has joined, before the deal. */
+/** The "how to get in" line for a room that signed up at the door: everyone is in already. */
+export const WELCOME_SIGNED_UP =
+  "Your phone. You scanned the code and typed your name, so the game is open on your phone with your name on it. That's your private screen for the whole night. Don't share it, don't show it, don't hand your phone to anyone for any reason. If the page closes, open the address on the TV and type the code your phone showed you, or come find me. If your phone dies, come find me. If you lose it, honestly, same.";
+
 export const WELCOME: string[] = [
   "Welcome, everyone. Thank you for coming, and welcome to Traitors.",
   "Most of you have never seen this game, so I'm going to explain the whole damn thing from the top. It takes about five minutes. Stay with me, because once we start, nobody gets to say \"wait, what are we doing.\"",
@@ -118,7 +122,7 @@ export const MISSION_LINES: Record<string, string[]> = {
   ],
   charades: [
     "Charades, but backwards, because nothing in this house is done the easy way. Three teams.",
-    "Each team picks one guesser. The guesser stands with their back to the TV. The TV shows a title to everyone else, movies and shows that are all about food, and the rest of the team acts it out. No talking. You can hum, you can moo, you can howl. You cannot say a word, in any language.",
+    "Each team picks one guesser. The guesser stands with their back to the TV. The TV shows a title to everyone else, a movie or a show you all know, and the rest of the team acts it out. No talking. You can hum, you can moo, you can howl. You cannot say a word, in any language.",
     "No mouthing. No spelling. No writing in the air. You can hold up fingers for the number of words, and that's it. The guesser can talk all they want. When they get it, I'll say so. Stuck? Pass, and the title goes to the bottom of your pile. If the guesser turns around, that title is gone.",
     "Everyone not on the team watches in silence. If I hear the answer from the couch, the couch is in trouble.",
     "Ninety seconds a team. Most titles wins. The winning team gets a Shield each. The runners-up: one of you gets the Dagger, and nobody else knows which.",
@@ -176,8 +180,62 @@ export function pick(list: string[], n: number): string {
   return list[((n % list.length) + list.length) % list.length];
 }
 
-/** The eulogy read at breakfast before a victim's name goes up on the TV. */
-export const genericEulogy = (name: string) =>
-  `${name}. Faithful, trusting, and asleep at exactly the wrong moment. The Traitors picked them for a reason, and the reason is sitting at this table.`;
-export const genericSendoff = (name: string) =>
-  `${name}. The room has chosen you. Stand up, say your piece, and show us what you were.`;
+type NameLine = (n: string) => string;
+
+/**
+ * The eulogies read at breakfast, one per victim, while that name is on the TV. They know nothing
+ * about the guest but the name, so they work in any room. A victim is always Faithful. Short, and
+ * never cruel. The lines marked 2026 lean on that year's headlines: swap them when they go stale.
+ */
+export const EULOGIES: NameLine[] = [
+  (n) => `${n}. Spain went the whole World Cup and let in one goal. ${n} went one night and let in the Traitors. Faithful to the end.`, // 2026
+  (n) => `${n}. Removed from the group chat, permanently, by someone who is still in it. They were Faithful.`,
+  (n) => `${n}. Taylor and Travis got Madison Square Garden this year. ${n} gets a moment of silence and a seat by the snacks.`, // 2026
+  (n) => `${n}. Their last words were probably "I trust everyone here." Let that be a lesson to the rest of you.`,
+  (n) => `${n}. Stranger Things took ten years to finish. The Traitors finished ${n} in one night.`, // 2026
+  (n) => `${n}. They asked AI who the Traitors were. It said "great question," and then this happened.`,
+  (n) => `${n}. Toy Story 5 made a billion dollars on "you've got a friend in me." ${n} would like a refund.`, // 2026
+  (n) => `${n}. Canceled after one season, like every show you ever loved. Faithful, and gone before the good part.`,
+  (n) => `${n}. Even Spider-Man had a good year. ${n} had a good evening, right up until this.`, // 2026
+  (n) => `${n}. They have a strong theory about who did this. As a ghost, they get to keep it to themselves.`,
+  (n) => `${n}. No Shield, no warning, and no free returns. Faithful, trusting, and asleep at exactly the wrong moment.`,
+  (n) => `${n}. Somebody at this table hugged them hello tonight and then did this. Enjoy your breakfast.`,
+  (n) => `${n}. Their Wrapped for tonight: one night, a lot of trust, top genre betrayal.`,
+  (n) => `${n}. Delivered to the afterlife faster than anything you ordered this week. They were Faithful.`,
+];
+
+/**
+ * The send-offs read at the Round Table before a banished guest shows what they were. Nobody knows
+ * yet whether this is a Traitor, so no line may guess. The cue to stand and speak follows each one.
+ */
+export const SENDOFFS: NameLine[] = [
+  (n) => `${n}. The votes are in, and unlike the World Cup final, there is no extra time.`, // 2026
+  (n) => `${n}. The group chat took a poll. You are the poll.`,
+  (n) => `${n}. Think of this as your exit interview. One sentence, and nobody is writing it down.`,
+  (n) => `${n}. Even Messi lost a final this year. You're in good company.`, // 2026
+  (n) => `${n}. You've been voted off the island, out of the villa, and away from this table, all at once.`,
+  (n) => `${n}. The table picked you with total confidence and almost no evidence. That's the game.`,
+  (n) => `${n}. Unlike GTA 6, this could not be delayed.`, // 2026
+  (n) => `${n}. You can't appeal, you can't recount, and it's too late to ask AI to write your defense.`,
+  (n) => `${n}. Every great show writes somebody out. Tonight the writers are your friends.`,
+  (n) => `${n}. You're being traded. Same party, worse seat, and no say in anything from here on.`,
+  (n) => `${n}. Somewhere a reality show producer is nodding. This is good television.`,
+  (n) => `${n}. The people who voted for you will say it wasn't personal. A few of them are lying, which is the whole game.`,
+];
+
+const hash = (s: string) => {
+  let h = 0;
+  for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h;
+};
+
+/**
+ * The `k`th reading of a game from a list of name lines. Each game starts somewhere different in
+ * the list (by `seed`), and no line comes round again until every other one has been read.
+ */
+const nth = (list: NameLine[], name: string, seed: string, k: number) => list[(hash(seed) + Math.max(0, k)) % list.length](name);
+
+/** The eulogy for a game's `k`th murder victim, counting from zero. */
+export const eulogy = (name: string, seed: string, k: number) => nth(EULOGIES, name, seed, k);
+/** The send-off for a game's `k`th banished guest, counting from zero. */
+export const sendoff = (name: string, seed: string, k: number) => nth(SENDOFFS, name, seed, k);

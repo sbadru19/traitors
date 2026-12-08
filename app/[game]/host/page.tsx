@@ -2,7 +2,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHARADES_SECONDS } from "@/lib/charades";
-import { nextMurderLabel, SIDE_MISSION_DEFS } from "@/lib/content";
+import { nextMurderLabel, SIDE_MISSION_DEFS, suggestRules } from "@/lib/content";
 import { isRelay, relayFor } from "@/lib/packs";
 import { listNames, post, STEP_NAMES, usePoll } from "@/lib/client";
 import { TRIVIA_CATEGORIES } from "@/lib/trivia-bank";
@@ -191,6 +191,7 @@ export default function Host() {
       <div className={s.panels}>
         {!v && <Ended />}
         {ctx && ctx.v.phase === "lobby" && <Links v={ctx.v} toast={toast} />}
+        {ctx && ctx.v.signups && <SignUps {...ctx} />}
         {ctx && ctx.v.phase === "lobby" && <Setup {...ctx} />}
         {ctx && ctx.v.phase === "lobby" && <Codes {...ctx} toast={toast} />}
         {ctx && (ctx.v.phase === "reveal" || ctx.v.phase === "welcome") && <Seen v={ctx.v} />}
@@ -344,7 +345,11 @@ function Links({ v, toast, collapsed }: { v: HostView; toast: (m: string, k?: "e
       </div>
       <p className="lbl">Guests</p>
       <p className={s.codeText}>{guests}</p>
-      <p className="muted">The TV shows this address with every guest&apos;s code until they&apos;re in. Guests can also tap the link in their text.</p>
+      <p className="muted">
+        {v.signups === "open"
+          ? "The TV shows this address as a QR code. Guests scan it and type their first name; nobody needs a code."
+          : "The TV shows this address with every guest's code until they're in. Guests can also tap the link in their text."}
+      </p>
       <p className="muted">
         Not sure what comes next?{" "}
         <a href="/how-to-host" target="_blank" rel="noreferrer">
@@ -370,6 +375,78 @@ function Links({ v, toast, collapsed }: { v: HostView; toast: (m: string, k?: "e
   );
 }
 
+/**
+ * The door of a game guests sign themselves into: open or closed, who is in, the rules that suit
+ * this many players, and a way to add a guest who can't sign up on a phone of their own.
+ */
+function SignUps({ v, run, busy }: Ctx) {
+  const [name, setName] = useState("");
+  const open = v.signups === "open";
+  const n = v.players.length;
+  const want = suggestRules(n);
+  const st = v.settings;
+  const differs = st.traitors !== want.traitors || st.murders !== want.murders || st.banishments !== want.banishments || st.endgameAt !== want.endgameAt;
+  return (
+    <section className={s.panel}>
+      <h2 className={s.h}>Sign-ups</h2>
+      <p>
+        {open
+          ? `Open. ${n} in so far. Guests scan the TV and type their first name.`
+          : `Closed at ${n}. Nobody new can sign up; guests already in keep their seats.`}
+      </p>
+      <div className={s.row}>
+        <button
+          className={open ? "btn" : "btn ghost"}
+          disabled={busy}
+          onClick={() => run({ type: "settings.set", settings: { selfJoin: !open } }, { ok: open ? "Sign-ups closed." : "Sign-ups open again." })}
+        >
+          {open ? "Close sign-ups" : "Reopen sign-ups"}
+        </button>
+        <span className="muted">{open ? "Close them when the room is ready, then set the rules and deal." : "Dealing the roles closes them for this game."}</span>
+      </div>
+      <div className={s.sub}>
+        <p className="lbl">Rules for {n} players</p>
+        {n < 5 ? (
+          <p className="muted">You need at least 5 players to deal. {5 - n} more to go.</p>
+        ) : (
+          <>
+            <p className="muted">
+              Suggested: {want.traitors} {want.traitors === 1 ? "Traitor" : "Traitors"}, {want.murders} murdered a night, {want.banishments} banished at each Round
+              Table, Fire of Truth at {want.endgameAt} left.{" "}
+              {differs
+                ? `Set now: ${st.traitors} ${st.traitors === 1 ? "Traitor" : "Traitors"}, ${st.murders} a night, ${st.banishments} a table, Fire at ${st.endgameAt}.`
+                : "That's what is set."}
+            </p>
+            {differs && (
+              <button className="btn" disabled={busy} onClick={() => run({ type: "settings.set", settings: want }, { ok: `Rules set for ${n} players.` })}>
+                Use the suggested rules
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      <form
+        className={s.sub}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await run({ type: "roster.add", name }, { ok: `${name.trim()} is on the list. Their code is under Codes.` })) setName("");
+        }}
+      >
+        <label className="lbl" htmlFor="add-guest">
+          Add a guest yourself
+        </label>
+        <div className={s.row}>
+          <input id="add-guest" className={`field ${s.grow}`} value={name} maxLength={30} placeholder="Name" autoComplete="off" onChange={(e) => setName(e.target.value)} />
+          <button className="btn" disabled={busy || !name.trim()}>
+            Add
+          </button>
+        </div>
+        <p className="muted">For someone without a phone handy. They get a code, shown on the TV until they use it. To take a name off, use Safety below.</p>
+      </form>
+    </section>
+  );
+}
+
 function Setup({ v, run, busy }: Ctx) {
   const current = v.players.map((p) => p.name).join("\n");
   const [names, setNames] = useState(current);
@@ -378,6 +455,15 @@ function Setup({ v, run, busy }: Ctx) {
     if (!dirty) setNames(current);
   }, [current, dirty]);
   const list = splitNames(names);
+  // With sign-ups, names arrive one at a time from the door; a saved list here could drop one that
+  // landed while the host was typing. The Sign-ups panel adds and Safety removes instead.
+  if (v.signups)
+    return (
+      <section className={s.panel}>
+        <h2 className={s.h}>Setup</h2>
+        <Settings v={v} run={run} busy={busy} />
+      </section>
+    );
   return (
     <section className={s.panel}>
       <h2 className={s.h}>Setup</h2>
@@ -573,13 +659,19 @@ function Codes({ v, run, busy, toast, collapsed }: Ctx & { toast: (m: string, k?
   return (
     <section className={`${s.panel} ${s.oCodes}`}>
       <h2 className={s.h}>Codes</h2>
-      <p className="muted">
-        {joined} of {v.players.length} have joined. Text each guest their line, or{" "}
-        <a href={`/${v.id}/host/cards`} target="_blank" rel="noreferrer">
-          print cards
-        </a>{" "}
-        to hand out.
-      </p>
+      {v.signups ? (
+        <p className="muted">
+          {joined} of {v.players.length} are in. A guest who signed up is in already; their code here gets them back if their page closes or their phone dies.
+        </p>
+      ) : (
+        <p className="muted">
+          {joined} of {v.players.length} have joined. Text each guest their line, or{" "}
+          <a href={`/${v.id}/host/cards`} target="_blank" rel="noreferrer">
+            print cards
+          </a>{" "}
+          to hand out.
+        </p>
+      )}
       {body}
     </section>
   );
@@ -1479,7 +1571,9 @@ function Safety({ v, run, busy, refresh }: { v: HostView; run: Run; busy: boolea
       <div className={s.sub}>
         <p className="lbl">Start over</p>
         <p className="muted">
-          Throws this game away and makes new codes for the same names. Your links stay the same; every guest needs a new text. Type START OVER to confirm.
+          {v.settings.selfJoin
+            ? "Throws this game away and empties the list. Your links stay the same; every guest scans the TV and signs up again. Type START OVER to confirm."
+            : "Throws this game away and makes new codes for the same names. Your links stay the same; every guest needs a new text. Type START OVER to confirm."}
         </p>
         <div className={s.row}>
           <input
@@ -1493,7 +1587,7 @@ function Safety({ v, run, busy, refresh }: { v: HostView; run: Run; busy: boolea
           <button
             className="btn danger"
             disabled={busy || confirm.trim().toUpperCase() !== "START OVER"}
-            onClick={async () => (await run({ type: "game.new", names }, { ok: "New game created." })) && setConfirm("")}
+            onClick={async () => (await run({ type: "game.new", names: v.settings.selfJoin ? [] : names }, { ok: "New game created." })) && setConfirm("")}
           >
             Start over
           </button>

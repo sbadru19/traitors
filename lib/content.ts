@@ -39,7 +39,7 @@ export const ALL_MISSIONS: Mission[] = [
     mins: 10,
     reward: TEAM_REWARD,
     how: "Three teams take turns. Your guesser stands with their back to the TV while the rest of you act out the title on screen, without words. Most titles wins.",
-    needs: "Room to act in front of the TV. The titles are movies and shows about food.",
+    needs: "Room to act in front of the TV. The titles are well-known movies and shows, Hollywood and Bollywood.",
   },
   {
     id: "headsup",
@@ -168,13 +168,29 @@ export const welcomeTitle = (title: string) => `Welcome to ${title}`;
 export const WELCOME_FIRE = "Everyone left votes: end the game, or banish one more. When most vote to end, every card turns, and the side still standing wins.";
 
 export const DEFAULT_TITLE = "Traitors";
+/** A name typed at the door: a first name, with room for a last initial. It has to fit a tile on the TV. */
+export const SIGNUP_NAME_MAX = 16;
 /** The round-2 and round-3 side missions a game plays unless the host changes them. */
 export const DEFAULT_SIDE_MISSIONS = ["sticker", "toast"];
 
 export const DEFAULT_SETTINGS: Settings = {
   traitors: 3, murders: 2, endgameAt: 6, recruitment: false, discussion: 10, banishments: 2, rounds: 3,
-  missions: DEFAULT_MISSIONS, sideMissions: DEFAULT_SIDE_MISSIONS, watcher: "", triviaCategories: [], title: DEFAULT_TITLE, playlistUrl: "",
+  missions: DEFAULT_MISSIONS, sideMissions: DEFAULT_SIDE_MISSIONS, watcher: "", triviaCategories: [], title: DEFAULT_TITLE, playlistUrl: "", selfJoin: false,
 };
+
+/** A sensible Traitor count for a room: about one in five, at least one, always fewer than half. */
+export const suggestTraitors = (players: number) => Math.max(1, Math.min(Math.floor((players - 1) / 2), Math.round(players / 5)));
+
+/**
+ * The rules that suit a room of this size, for a host who learns the headcount only once everyone
+ * has signed up. A small room loses one player at each table and each night so three rounds still
+ * leave a game; a big one loses two. The Fire of Truth waits for a smaller table in a smaller room.
+ */
+export function suggestRules(players: number): Pick<Settings, "traitors" | "murders" | "banishments" | "endgameAt"> {
+  const pace = players <= 12 ? 1 : 2;
+  const endgameAt = players <= 8 ? 3 : players <= 12 ? 4 : players <= 17 ? 5 : 6;
+  return { traitors: suggestTraitors(players), murders: pace, banishments: pace, endgameAt };
+}
 
 /**
  * Murder in Plain Sight: one side mission a round, each handed to one alive Traitor when that

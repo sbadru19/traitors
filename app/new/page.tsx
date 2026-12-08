@@ -2,13 +2,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { post } from "@/lib/client";
-import { DEFAULT_SETTINGS, missionById, sideMissionDef } from "@/lib/content";
+import { DEFAULT_SETTINGS, missionById, sideMissionDef, suggestTraitors } from "@/lib/content";
 import { TRIVIA_CATEGORIES } from "@/lib/trivia-bank";
 import { slugify } from "@/lib/engine";
 import type { Settings } from "@/lib/types";
 import { useToast } from "../Toast";
 import s from "./new.module.css";
-import { MissionPicker, NumberSettings, PlaylistField, SideMissionPicker, suggestTraitors, TriviaPicker } from "./pickers";
+import { JoinModePicker, MissionPicker, NumberSettings, PlaylistField, SideMissionPicker, TriviaPicker } from "./pickers";
 
 const STEPS = ["Name", "Players", "Missions", "Secret missions", "Trivia", "Rules", "Create"] as const;
 const DRAFT_KEY = "traitors.newGame";
@@ -70,6 +70,8 @@ export default function NewGame() {
   const setSettings = (p: Partial<Settings>) => setD((x) => ({ ...x, settings: { ...x.settings, ...p } }));
   const hasTrivia = d.settings.missions.includes("trivia");
   const hasTune = d.settings.missions.includes("tune");
+  /** Guests sign up at the door on the night, so there are no names, and no headcount, yet. */
+  const selfJoin = d.settings.selfJoin;
 
   /** The steps that apply: Trivia only when the Trivia Sprint is on. */
   const steps = STEPS.filter((x) => x !== "Trivia" || hasTrivia);
@@ -83,12 +85,14 @@ export default function NewGame() {
         if (!slugOk) return "The address needs 3 to 24 letters, numbers, or hyphens.";
         return null;
       case "Players":
+        if (selfJoin) return null;
         if (names.length < 5) return `Add at least 5 players (${names.length} so far).`;
         if (names.length > 40) return "This game supports up to 40 players.";
         return null;
       case "Missions":
         return d.settings.missions.length ? null : "Pick at least one mission.";
       case "Rules":
+        if (selfJoin) return null;
         if (d.settings.traitors >= names.length / 2) return "Use fewer Traitors than half the players.";
         return null;
       default:
@@ -100,14 +104,14 @@ export default function NewGame() {
   function next() {
     if (blocker) return toast(blocker);
     // Leaving the Players step suggests a Traitor count for the room, unless the host already set one.
-    if (at === "Players" && d.settings.traitors === DEFAULT_SETTINGS.traitors) setSettings({ traitors: suggestTraitors(names.length) });
+    if (at === "Players" && !selfJoin && d.settings.traitors === DEFAULT_SETTINGS.traitors) setSettings({ traitors: suggestTraitors(names.length) });
     setStep((x) => Math.min(x + 1, steps.length - 1));
   }
 
   async function create() {
     if (busy) return;
     setBusy(true);
-    const r = (await post("/api/games", { slug: d.slug, names, settings: d.settings })) as { ok: boolean; error?: string; id?: string; pin?: string };
+    const r = (await post("/api/games", { slug: d.slug, names: selfJoin ? [] : names, settings: d.settings })) as { ok: boolean; error?: string; id?: string; pin?: string };
     setBusy(false);
     if (!r.ok || !r.id || !r.pin) return toast(r.error ?? "That didn't work. Try again.");
     try {
@@ -147,15 +151,26 @@ export default function NewGame() {
         <section className={s.panel}>
           <h2 className={s.h2}>The TV</h2>
           <p className="muted">
-            On the laptop plugged into the TV, open <strong>{bare}/{created.id}/tv</strong>. No sign-in. It shows every guest&apos;s name and code until
-            they&apos;re in, then everything the room may see.
+            On the laptop plugged into the TV, open <strong>{bare}/{created.id}/tv</strong>. No sign-in.{" "}
+            {selfJoin
+              ? "It shows the QR code guests scan and every name as it signs up, then everything the room may see."
+              : "It shows every guest's name and code until they're in, then everything the room may see."}
           </p>
         </section>
         <section className={s.panel}>
           <h2 className={s.h2}>Your guests</h2>
           <p className="muted">
-            They go to <strong>{bare}/{created.id}</strong> on their phone and type the code next to their name on the TV. You can also text each guest
-            their code from the host screen.
+            {selfJoin ? (
+              <>
+                They scan the QR code on the TV, or go to <strong>{bare}/{created.id}</strong>, and type their name. When the room is ready, close sign-ups
+                on the host screen, set the rules it suggests for that many players, and deal.
+              </>
+            ) : (
+              <>
+                They go to <strong>{bare}/{created.id}</strong> on their phone and type the code next to their name on the TV. You can also text each
+                guest their code from the host screen.
+              </>
+            )}
           </p>
           <button className="btn block" onClick={() => copy(all)}>
             Copy all three
@@ -231,13 +246,23 @@ export default function NewGame() {
       {at === "Players" && (
         <section className={s.panel}>
           <h1 className={s.h1}>Who&apos;s playing</h1>
-          <label className="lbl" htmlFor="names">
-            Guest names, one per line ({names.length})
-          </label>
-          <textarea id="names" className="field" rows={10} value={d.names} autoFocus placeholder={"Maya\nBen\nCarla\nDev\n…"} onChange={(e) => patch({ names: e.target.value })} />
-          <p className={s.hint}>
-            First names are enough, as long as no two match. Each guest gets a private code. Hosts don&apos;t play: leave yourself off the list.
-          </p>
+          <JoinModePicker value={selfJoin} onChange={(v) => setSettings({ selfJoin: v })} />
+          {selfJoin ? (
+            <p className={s.hint}>
+              Nothing to list. The game takes 5 to 40 players; you&apos;ll see who signed up on the host screen, and it suggests the Traitor count for that
+              many. Hosts don&apos;t play.
+            </p>
+          ) : (
+            <>
+              <label className="lbl" htmlFor="names" style={{ marginTop: 16 }}>
+                Guest names, one per line ({names.length})
+              </label>
+              <textarea id="names" className="field" rows={10} value={d.names} placeholder={"Maya\nBen\nCarla\nDev\n…"} onChange={(e) => patch({ names: e.target.value })} />
+              <p className={s.hint}>
+                First names are enough, as long as no two match. Each guest gets a private code. Hosts don&apos;t play: leave yourself off the list.
+              </p>
+            </>
+          )}
         </section>
       )}
 
@@ -277,8 +302,12 @@ export default function NewGame() {
       {at === "Rules" && (
         <section className={s.panel}>
           <h1 className={s.h1}>Rules</h1>
-          <p className="muted">The defaults run a good night for {names.length} players. Change what you like; you can still adjust these from the host screen before roles are dealt.</p>
-          <NumberSettings value={d.settings} onChange={setSettings} players={names.length} />
+          <p className="muted">
+            {selfJoin
+              ? "These are a starting point. Once everyone has signed up, the host screen suggests the Traitors, murders, and banishments for that many players, and one tap sets them."
+              : `The defaults run a good night for ${names.length} players. Change what you like; you can still adjust these from the host screen before roles are dealt.`}
+          </p>
+          <NumberSettings value={d.settings} onChange={setSettings} players={selfJoin ? undefined : names.length} />
           {hasTune && (
             <div style={{ marginTop: 18 }}>
               <PlaylistField value={d.settings.playlistUrl} onChange={(playlistUrl) => setSettings({ playlistUrl })} />
@@ -299,9 +328,7 @@ export default function NewGame() {
             </div>
             <div>
               <dt>Players</dt>
-              <dd>
-                {names.length}: {names.join(", ")}
-              </dd>
+              <dd>{selfJoin ? "Guests sign themselves in on the night" : `${names.length}: ${names.join(", ")}`}</dd>
             </div>
             <div>
               <dt>Missions</dt>
@@ -330,7 +357,11 @@ export default function NewGame() {
               </dd>
             </div>
           </dl>
-          <p className="muted">Creating the game makes every guest&apos;s code and your host PIN. You can still edit names and settings before you deal the roles.</p>
+          <p className="muted">
+            {selfJoin
+              ? "Creating the game makes your host PIN and opens sign-ups. You can still change every setting before you deal the roles."
+              : "Creating the game makes every guest's code and your host PIN. You can still edit names and settings before you deal the roles."}
+          </p>
         </section>
       )}
 

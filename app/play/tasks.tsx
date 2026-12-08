@@ -31,6 +31,11 @@ export function WaitTask({ task, view }: { task: Of<"wait">; view: PlayerView })
     <section className={s.card}>
       <h2 className={s.h}>{task.title}</h2>
       <p className={s.msg}>{task.msg}</p>
+      {view.phase === "lobby" && view.me.code && (
+        <p className="muted">
+          If this page closes, come back with your code: <strong>{view.me.code}</strong>
+        </p>
+      )}
       {view.mission && (
         <div className={s.mission}>
           <p className="eyebrow">Mission · {view.mission.name}</p>

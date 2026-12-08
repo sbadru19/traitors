@@ -1,6 +1,7 @@
 import {
   applyHost, cleanNames, closeTriviaQuestion, cryptoRng, GameError, makeCode, migrate, newGame, RESERVED_SLUGS, scrubLeft, shownTriviaQuestion,
-  SLUG_RE, slugify, triviaDue, validatePlayer,
+  signUp, SLUG_RE, slugify, triviaDue, validatePlayer,
+  hasSignUps,
 } from "./engine";
 import { getStore, type Store } from "./store";
 import { keysMatch } from "./session";
@@ -57,6 +58,11 @@ export const SIGNED_OUT_MESSAGE = "You've been signed out of this game";
 export const LEFT = { left: true } as const;
 
 export const BEHIND = "Your screen was behind. It's refreshed now.";
+/** `register` found no game under that slug. */
+export const NO_GAME = "There is no game at this address.";
+/** How long a sign-up waits its turn behind the rest of the room, and a host tap behind a sign-up. */
+const SIGNUP_LOCK_WAIT_MS = 9000;
+const HOST_LOCK_WAIT_MS = 1500;
 const revOf = (g: GameState) => `${g.id}:${g.rev ?? 0}`;
 const NEW_GAME_GRACE_MS = 15_000;
 const HISTORY_MAX = 20;
@@ -152,12 +158,23 @@ export class Service {
     return { state, subs: await this.loadSubs(state, forPid), v: ver };
   }
 
-  private async withLock<T>(gid: string, fn: () => Promise<T>): Promise<T> {
-    if (!(await this.s.setNx(K.lock(gid), "1", 8000))) throw new GameError("Another update is in progress. Try again.");
+  /**
+   * One writer per game at a time. `waitMs` keeps trying for that long before giving up: a room
+   * signing up at the door all at once queues here instead of being told to try again.
+   */
+  private async withLock<T>(gid: string, fn: () => Promise<T>, waitMs = 0): Promise<T> {
+    const deadline = Date.now() + waitMs;
+    // The lock carries its holder's token: a request that outlives the lock's eight seconds must not
+    // release the one a later request took.
+    const token = globalThis.crypto.randomUUID();
+    while (!(await this.s.setNx(K.lock(gid), token, 8000))) {
+      if (Date.now() >= deadline) throw new GameError("Another update is in progress. Try again.");
+      await new Promise((r) => setTimeout(r, 40 + Math.random() * 80));
+    }
     try {
       return await fn();
     } finally {
-      await this.s.del(K.lock(gid));
+      if ((await this.s.get(K.lock(gid))) === token) await this.s.del(K.lock(gid));
     }
   }
 
@@ -252,7 +269,7 @@ export class Service {
       if (!prev) throw new GameError("This game has ended. Create a new one.");
       if (expectV !== undefined && expectV !== revOf(prev)) throw new GameError(BEHIND);
       await this.clearAll(prev);
-      const g = newGame(gid, names, rng);
+      const g = newGame(gid, names, rng, prev.settings);
       g.hostPin = prev.hostPin;
       g.settings = { ...prev.settings };
       g.createdAt = now;
@@ -311,28 +328,59 @@ export class Service {
 
   /** `expectV` is the host view's `rev` the tapping screen showed; a mismatch means it was stale. */
   async hostAction(gid: string, action: HostAction, rng = cryptoRng, now = Date.now(), expectV?: string) {
+    return this.withLock(gid, () => this.hostActionLocked(gid, action, rng, now, expectV), HOST_LOCK_WAIT_MS);
+  }
+
+  private async hostActionLocked(gid: string, action: HostAction, rng: () => number, now: number, expectV?: string) {
+    const loaded = await this.loadState(gid);
+    if (!loaded) throw new GameError("This game has ended. Create a new one.");
+    if (expectV !== undefined && expectV !== revOf(loaded)) throw new GameError(BEHIND);
+    if (action.type === "undo") return this.undo(loaded);
+    const subs = await this.loadSubs(loaded);
+    // A trivia question past its time closes before the host's action lands, as it would on any poll.
+    const state = this.closeIfDue(loaded, subs, now) ?? loaded;
+    const out = applyHost(state, subs, action, rng, now);
+    if (action.type === "game.rematch") await this.clearForRematch(state);
+    // While guests sign themselves in, the list belongs to the room: a change to it is never undone,
+    // so it never goes on the history, and Undo reaches past it to the last change of rules.
+    const listChange = action.type.startsWith("roster.") && state.phase === "lobby" && hasSignUps(state);
+    if (!NOT_UNDOABLE.has(action.type) && !listChange) {
+      await this.s.rpush(K.history(gid), JSON.stringify(state));
+      await this.s.ltrim(K.history(gid), -HISTORY_MAX, -1);
+      out.state.undo = { depth: Math.min((state.undo?.depth ?? 0) + 1, HISTORY_MAX), last: action.type };
+    }
+    const codesChanged = action.type === "player.regenerateCode" || action.type === "player.restore";
+    if (codesChanged) await this.claimCodes(out.state, rng);
+    await this.saveState(out.state, codesChanged);
+    await this.bump(gid);
+    await this.touch(out.state);
+    return out;
+  }
+
+  /**
+   * A guest signing up at the door: a new player on the lobby's list, marked joined. The state is
+   * written without the full code re-index a host action does, so forty sign-ups stay quick.
+   */
+  async register(gid: string, name: string, rng = cryptoRng): Promise<{ gid: string; pid: string; sess: number }> {
     return this.withLock(gid, async () => {
-      const loaded = await this.loadState(gid);
-      if (!loaded) throw new GameError("This game has ended. Create a new one.");
-      if (expectV !== undefined && expectV !== revOf(loaded)) throw new GameError(BEHIND);
-      if (action.type === "undo") return this.undo(loaded);
-      const subs = await this.loadSubs(loaded);
-      // A trivia question past its time closes before the host's action lands, as it would on any poll.
-      const state = this.closeIfDue(loaded, subs, now) ?? loaded;
-      const out = applyHost(state, subs, action, rng, now);
-      if (action.type === "game.rematch") await this.clearForRematch(state);
-      if (!NOT_UNDOABLE.has(action.type)) {
-        await this.s.rpush(K.history(gid), JSON.stringify(state));
-        await this.s.ltrim(K.history(gid), -HISTORY_MAX, -1);
-        out.state.undo = { depth: Math.min((state.undo?.depth ?? 0) + 1, HISTORY_MAX), last: action.type };
-      }
-      const codesChanged = action.type === "player.regenerateCode" || action.type === "player.restore";
-      if (codesChanged) await this.claimCodes(out.state, rng);
-      await this.saveState(out.state, codesChanged);
+      const g = await this.loadState(gid);
+      if (!g) throw new GameError(NO_GAME);
+      const p = signUp(g, name, rng);
+      // Codes are unique across every live game, not just this one.
+      const taken = new Set([...g.players, ...(g.removed ?? [])].map((x) => x.code));
+      for (let i = 0; i < 20 && (await this.s.get(K.code(p.code))); i++) p.code = makeCode(rng, taken);
+      // Joined first: a TV poll between the two writes must never find this guest listed but not in,
+      // which would put their code on the screen.
+      await this.s.hset(K.joined(gid), p.id, "1");
+      await Promise.all([
+        this.s.set(K.state(gid), JSON.stringify(g)),
+        this.s.hset(K.codes(gid), p.code, p.id),
+        this.s.set(K.code(p.code), gid).then(() => this.s.expire(K.code(p.code), LINK_TTL_S)),
+      ]);
       await this.bump(gid);
-      await this.touch(out.state);
-      return out;
-    });
+      await this.touch(g);
+      return { gid, pid: p.id, sess: p.sess ?? 0 };
+    }, SIGNUP_LOCK_WAIT_MS);
   }
 
   /** The state with its trivia question closed and scored, if its time is up; otherwise null. */
@@ -382,6 +430,9 @@ export class Service {
     const removed = cur.removed ?? [];
     prev.players = prev.players.filter((p) => !removed.some((r) => r.id === p.id));
     prev.removed = removed;
+    // While guests sign themselves in, Undo puts back the rules and leaves the list alone: whoever
+    // signed up, was renamed, or was signed out since the snapshot stays exactly as they are.
+    if (prev.phase === "lobby" && cur.phase === "lobby" && hasSignUps(cur)) prev.players = structuredClone(cur.players);
     for (const p of prev.players) {
       const now = cur.players.find((x) => x.id === p.id);
       if (now) {

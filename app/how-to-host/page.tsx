@@ -33,7 +33,8 @@ export default function HowToHost() {
         <h2 className={s.h2}>Set up</h2>
         <ol className={s.steps}>
           <li>
-            Tap <Link href="/new">Create a game</Link>. Name it, type your guests, pick the missions and trivia categories. The defaults are good.
+            Tap <Link href="/new">Create a game</Link>. Name it, choose how guests get in, pick the missions and trivia categories. The defaults are
+            good.
           </li>
           <li>
             Write down the <strong>host PIN</strong> it gives you. Your host screen is <code>traitors.mithani.site/yourname/host</code>, and the PIN opens
@@ -48,11 +49,21 @@ export default function HowToHost() {
       <section className={s.section} id="screens">
         <h2 className={s.h2}>Getting everyone in</h2>
         <p>
-          The TV shows your game&apos;s address and every guest&apos;s name with a code next to it. Each guest opens the address on their phone and types
+          <strong>If guests sign themselves in:</strong> the TV shows a QR code. Anyone who wants to play scans it and types their name, and the name
+          appears on the TV. When the room is ready, tap <strong>Close sign-ups</strong> on the host screen. It suggests the Traitors, murders, and
+          banishments for that many players; one tap sets them. Then deal. To seat someone without a phone handy, add their name on the host screen and
+          give them the code it makes.
+        </p>
+        <p>
+          <strong>If you listed the guests:</strong>{" "}
+the TV shows your game&apos;s address and every guest&apos;s name with a code next to it. Each guest opens the address on their phone and types
           their code. As they come in, their code leaves the screen and a check mark takes its place. You can also text each guest their code from the host
           screen, or print cards.
         </p>
-        <p>A guest whose phone dies types the same code on another phone and picks up where they were.</p>
+        <p>
+          Either way, every guest has a code. A guest whose phone dies types that code on another phone and picks up where they were. It&apos;s on their
+          phone in the lobby and under Codes on your host screen.
+        </p>
       </section>
 
       <section className={s.section} id="night">
@@ -108,7 +119,10 @@ export default function HowToHost() {
 
       <section className={s.section} id="after">
         <h2 className={s.h2}>Afterwards</h2>
-        <p>Safety, Start a second game: same guests, same codes, new roles. Games close on their own a week after your last tap.</p>
+        <p>
+          Safety, Start a second game: same guests, same codes, new roles. With sign-ups, the door opens again so latecomers can join the second game.
+          Games close on their own a week after your last tap.
+        </p>
         <p className={s.cta}>
           <Link className="btn primary big" href="/new">
             Create a game

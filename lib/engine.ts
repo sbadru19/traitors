@@ -1,5 +1,5 @@
 import { CHARADES_SECONDS } from "./charades";
-import { DEFAULT_MISSIONS, DEFAULT_SETTINGS, DEFAULT_SIDE_MISSIONS, DEFAULT_TITLE, LINES, missionById, sideMissionDef, type SideMission } from "./content";
+import { DEFAULT_MISSIONS, DEFAULT_SETTINGS, DEFAULT_SIDE_MISSIONS, DEFAULT_TITLE, LINES, missionById, sideMissionDef, type SideMission, SIGNUP_NAME_MAX } from "./content";
 import { cap, isRelay, missionsFor, relayFor, sideMissionFor, sideMissionsFor } from "./packs";
 import { drawTrivia, TRIVIA_GRACE_MS, TRIVIA_SECONDS, triviaScore } from "./trivia";
 import { TRIVIA_CATEGORIES } from "./trivia-bank";
@@ -133,7 +133,11 @@ export function migrate(g: GameState): GameState {
   return g;
 }
 
-const cleanName = (raw: string) => raw.replace(/\s+/g, " ").trim().slice(0, 30);
+/**
+ * A name as it is stored: compatibility forms folded (NFKC), invisible control and format
+ * characters dropped, runs of space collapsed. Two names that look alike on the TV then compare alike.
+ */
+const cleanName = (raw: string) => raw.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim().slice(0, 30);
 
 export function cleanNames(names: string[]): string[] {
   const seen = new Set<string>();
@@ -156,7 +160,8 @@ export function newGame(id: string, names: string[], rng: Rng, settings: Partial
     teams: [], missionWinner: null, missionSecond: null, issued: { shield: 0, dagger: 0 }, trivia: null, side: null, timer: null,
     charades: null, tune: null,
   };
-  return setRoster(g, names, rng);
+  // A game guests sign themselves into starts with whoever the host listed, which may be nobody.
+  return setRoster(g, names, rng, g.settings.selfJoin ? 0 : 3);
 }
 
 /** A second game: same guests, ids, codes, and links; everything else fresh. */
@@ -169,28 +174,65 @@ export function rematch(prev: GameState, rng: Rng): GameState {
   // A guest the host signed out and removed stays gone.
   g.players = prev.players.filter((p) => p.status !== "left").map((p) => ({
     id: p.id, name: p.name, code: p.code, role: "faithful", status: "alive",
-    shield: false, dagger: false, out: null, recruited: null, sess: p.sess ?? 0,
+    shield: false, dagger: false, out: null, recruited: null, sess: p.sess ?? 0, ...(p.self ? { self: true as const } : {}),
   }));
   g.rev = (prev.rev ?? 0) + 1;
   g.log.push({ r: 0, t: "A second game begins with the same guests." });
   return g;
 }
 
-function setRoster(g: GameState, names: string[], rng: Rng): GameState {
+function setRoster(g: GameState, names: string[], rng: Rng, min = 3): GameState {
   const clean = cleanNames(names);
-  if (clean.length < 3) fail("Add at least 3 players.");
+  if (clean.length < min) fail("Add at least 3 players.");
   if (clean.length > 40) fail("This game supports up to 40 players.");
   const byName = new Map(g.players.map((p) => [p.name.toLowerCase(), p]));
   const taken = new Set(g.players.map((p) => p.code));
   g.players = clean.map((n) => {
     const existing = byName.get(n.toLowerCase());
     if (existing) return { ...existing, name: n };
-    return {
-      id: newId(rng), name: n, code: makeCode(rng, taken), role: "faithful", status: "alive",
-      shield: false, dagger: false, out: null, recruited: null, sess: 0,
-    } satisfies Player;
+    return freshPlayer(n, rng, taken);
   });
   return g;
+}
+
+const freshPlayer = (name: string, rng: Rng, taken: Set<string>): Player => ({
+  id: newId(rng), name, code: makeCode(rng, taken), role: "faithful", status: "alive",
+  shield: false, dagger: false, out: null, recruited: null, sess: 0,
+});
+
+export const MAX_PLAYERS = 40;
+
+/** A game whose list guests fill in themselves: sign-ups are open, or were. */
+export const hasSignUps = (g: GameState) => g.settings.selfJoin || g.players.some((p) => p.self);
+
+/**
+ * One more name on a lobby's list, with a code no player or removed guest in this game holds.
+ * A name the host removed earlier comes back as a new guest. The old entry stays on the removed
+ * list, so that guest's phone and code stay out whatever the host undoes.
+ */
+export function addPlayer(g: GameState, raw: string, rng: Rng): Player {
+  if (g.phase !== "lobby") fail("The game has already started.");
+  const name = cleanName(raw);
+  if (!name) fail("Enter a name.");
+  if (g.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) fail(`${name} is already on the list. Add a last initial.`);
+  if (g.players.length >= MAX_PLAYERS) fail(`This game is full at ${MAX_PLAYERS} players.`);
+  const p = freshPlayer(name, rng, new Set([...g.players, ...(g.removed ?? [])].map((x) => x.code)));
+  g.players.push(p);
+  return p;
+}
+
+/** A guest signing up at the door by name. Only while the lobby is open and the host takes sign-ups. */
+export function signUp(g: GameState, raw: string, rng: Rng): Player {
+  if (g.phase !== "lobby") fail("This game has already started. Ask the host to add you to the next one.");
+  if (!g.settings.selfJoin) fail((g.players.some((p) => p.self) ? "Sign-ups are closed." : "The host is entering the names for this game.") + " Ask the host to add you.");
+  // A typed name must read as one on the TV: at least one letter or digit.
+  const name = cleanName(raw).slice(0, SIGNUP_NAME_MAX).trim();
+  if (!/[\p{L}\p{N}]/u.test(name)) fail("Enter a name.");
+  const holder = g.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (holder) fail(`${holder.name} is already signed up. If that's you, tap "Already signed up on another phone?" and enter your code, or ask the host for it. If not, add a last initial.`);
+  const p = addPlayer(g, name, rng);
+  p.self = true;
+  return p;
 }
 
 const clampInt = (v: unknown, lo: number, hi: number, d: number) => {
@@ -210,6 +252,7 @@ export function applySettings(base: Settings, x: Partial<Settings>): Settings {
   if (x.endgameAt !== undefined) s.endgameAt = clampInt(x.endgameAt, 3, 15, s.endgameAt);
   if (x.discussion !== undefined) s.discussion = clampInt(x.discussion, 1, 30, s.discussion);
   if (x.recruitment !== undefined) s.recruitment = !!x.recruitment;
+  if (x.selfJoin !== undefined) s.selfJoin = !!x.selfJoin;
   if (x.banishments !== undefined) s.banishments = clampInt(x.banishments, 1, 3, s.banishments);
   if (x.rounds !== undefined) s.rounds = clampInt(x.rounds, 2, 6, s.rounds);
   if (x.missions !== undefined) {
@@ -571,9 +614,15 @@ export function applyHost(input: GameState, subs: Subs, a: HostAction, rng: Rng 
   switch (a.type) {
     case "roster.set":
       if (g.phase !== "lobby") fail("The roster is locked once roles are dealt.");
+      // A whole-list save from a screen a few seconds old would drop whoever signed up since.
+      if (hasSignUps(g)) fail("Guests sign themselves in for this game. Add or remove a guest one at a time.");
       setRoster(g, a.names, rng);
       // A signed-out guest whose name is typed in again is on the list afresh; drop the old entry.
       g.removed = (g.removed ?? []).filter((r) => !g.players.some((p) => p.name.toLowerCase() === r.name.toLowerCase()));
+      break;
+    case "roster.add":
+      if (g.phase !== "lobby") fail("The roster is locked once roles are dealt.");
+      addPlayer(g, a.name, rng);
       break;
     case "roster.rename": {
       const p = find(g, a.pid);
@@ -620,7 +669,7 @@ export function applyHost(input: GameState, subs: Subs, a: HostAction, rng: Rng 
       if (g.phase !== "lobby") fail("Guests can only come back before the roles are dealt.");
       const r = (g.removed ?? []).find((x) => x.id === a.pid);
       if (!r) fail("That guest isn't signed out.");
-      if (g.players.length >= 40) fail("This game supports up to 40 players.");
+      if (g.players.length >= MAX_PLAYERS) fail("This game supports up to 40 players.");
       if (g.players.some((x) => x.name.toLowerCase() === r!.name.toLowerCase())) fail(`${r!.name} is already on the list.`);
       const taken = new Set(g.players.map((x) => x.code));
       const code = taken.has(r!.code) ? makeCode(rng, taken) : r!.code;

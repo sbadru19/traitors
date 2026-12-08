@@ -104,7 +104,7 @@ describe("defaults", () => {
     const { state } = await env.st();
     expect(state.settings).toEqual({
       traitors: 5, murders: 2, endgameAt: 6, recruitment: false, discussion: 10, banishments: 2, rounds: 3,
-      missions: ["trivia", "flipcup", "charades"], sideMissions: ["sticker", "toast"], watcher: "", triviaCategories: [], title: "Traitors", playlistUrl: "",
+      missions: ["trivia", "flipcup", "charades"], sideMissions: ["sticker", "toast"], watcher: "", triviaCategories: [], title: "Traitors", playlistUrl: "", selfJoin: false,
     });
     expect(state).not.toHaveProperty("pot");
   });

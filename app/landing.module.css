@@ -24,3 +24,10 @@
 .hostLede { font-family: var(--f-display); font-size: 22px; letter-spacing: 0.06em; color: var(--parch); margin: 0; }
 .hostBox :global(.btn) { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .gameTitle { font-size: clamp(34px, 10vw, 52px); line-height: 1.05; letter-spacing: 0.08em; margin: 10px 0 14px; color: var(--parch); }
+
+/* A game guests sign themselves into: the name field, and the way back in for a second phone. */
+.nameField { width: 100%; text-align: center; font-size: 24px; padding: 14px 12px; }
+.seatLink { margin-top: 28px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.already { width: 100%; margin-top: 28px; color: var(--dim); }
+.already > summary { cursor: pointer; padding: 10px 0; }
+.already .form { margin-top: 16px; }

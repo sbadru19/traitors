@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from "@/lib/content";
 import { sideMissionsFor } from "@/lib/packs";
 const SIDE_MISSIONS = sideMissionsFor(DEFAULT_SETTINGS);
 import { newGame } from "@/lib/engine";
-import { AWARDS_OUT, DEAL, genericEulogy, genericSendoff, MISSION_INTRO, MISSION_LINES, OPENERS, pick, WELCOME } from "@/lib/script";
+import { AWARDS_OUT, DEAL, eulogy, EULOGIES, sendoff, SENDOFFS, MISSION_INTRO, MISSION_LINES, OPENERS, pick, WELCOME } from "@/lib/script";
 import { emptySubs, type GameState } from "@/lib/types";
 import { hostView, playerView, tvView } from "@/lib/views";
 
@@ -65,15 +65,20 @@ describe("host script", () => {
   });
 
   it("breakfast, one eulogy per reveal while that name is on the TV, the after-line with the last", () => {
-    const first = hostView(breakfast(game(2), ["Dana", "Guest Five"], [], 1), emptySubs()).script!;
-    expect(first).toEqual({ title: "Read aloud", lines: [genericEulogy("Dana")], cue: "Then reveal the second murder." });
-    const second = hostView(breakfast(game(2), ["Dana", "Guest Five"], [], 2), emptySubs()).script!;
-    expect(second).toEqual({ title: "Read aloud", lines: [genericEulogy("Guest Five"), pick(OPENERS.breakfastAfterPlural, 2)], cue: null });
+    const g1 = breakfast(game(2), ["Dana", "Guest Five"], [], 1);
+    const first = hostView(g1, emptySubs()).script!;
+    expect(first).toEqual({ title: "Read aloud", lines: [eulogy("Dana", g1.fireId, 0)], cue: "Then reveal the second murder." });
+    const g2 = breakfast(game(2), ["Dana", "Guest Five"], [], 2);
+    const second = hostView(g2, emptySubs()).script!;
+    // The second victim of the night hears the next line in the list, never the first one again.
+    expect(second).toEqual({ title: "Read aloud", lines: [eulogy("Guest Five", g2.fireId, 1), pick(OPENERS.breakfastAfterPlural, 2)], cue: null });
+    expect(eulogy("X", g2.fireId, 1)).not.toBe(eulogy("X", g2.fireId, 0));
     // One victim and a Shield that held the other seat: the eulogy, the Shield line, the single after-line.
-    const one = hostView(breakfast(game(2), ["Dana"], ["Eli"], 1), emptySubs()).script!;
+    const g3 = breakfast(game(2), ["Dana"], ["Eli"], 1);
+    const one = hostView(g3, emptySubs()).script!;
     expect(one).toEqual({
       title: "Read aloud",
-      lines: [genericEulogy("Dana"), pick(OPENERS.shieldHeld, 2), pick(OPENERS.breakfastAfterSingle, 2)],
+      lines: [eulogy("Dana", g3.fireId, 0), pick(OPENERS.shieldHeld, 2), pick(OPENERS.breakfastAfterSingle, 2)],
       cue: null,
     });
   });
@@ -128,17 +133,17 @@ describe("host script", () => {
     const g = banished(game(1), "Blake");
     const before = hostView(g, emptySubs()).script!;
     expect(before.title).toBe("Read before you reveal");
-    expect(before.lines).toEqual([pick(OPENERS.banishBefore, 1), genericSendoff("Blake"), pick(OPENERS.banishRevealCue, 1)]);
+    expect(before.lines).toEqual([pick(OPENERS.banishBefore, 1), sendoff("Blake", g.fireId, 0), pick(OPENERS.banishRevealCue, 1)]);
     expect(before.cue).toBe("Then tap Reveal allegiance.");
 
     g.rt.stage = "revealed";
     const after = hostView(g, emptySubs()).script!;
     expect(after.lines).toEqual([pick(OPENERS.wasTraitorAfter, 1)]);
     expect(after.cue).toBeNull();
-    expect(after.lines.join(" ")).not.toContain(genericSendoff("Blake"));
+    expect(after.lines.join(" ")).not.toContain(sendoff("Blake", g.fireId, 0));
 
     const f = banished(game(1), "Guest Six");
-    expect(hostView(f, emptySubs()).script!.lines[1]).toBe(genericSendoff("Guest Six"));
+    expect(hostView(f, emptySubs()).script!.lines[1]).toBe(sendoff("Guest Six", f.fireId, 0));
     f.rt.stage = "revealed";
     expect(hostView(f, emptySubs()).script!.lines).toEqual([pick(OPENERS.wasFaithfulAfter, 1)]);
   });
@@ -182,7 +187,7 @@ describe("host script", () => {
       banished(game(1), "Blake"),
       banished(game(1), "Blake", true),
     ];
-    const dossierText = ["Dana", "Eli", "Frankie", "Blake"].flatMap((n) => [genericEulogy(n), genericSendoff(n)]);
+    const dossierText = ["Dana", "Eli", "Frankie", "Blake"].flatMap((n) => [...EULOGIES, ...SENDOFFS].map((line) => line(n)));
     for (const g of moments) {
       const subs = emptySubs();
       expect(hostView(g, subs).script).not.toBeNull();
@@ -193,5 +198,30 @@ describe("host script", () => {
         for (const t of dossierText) expect(json).not.toContain(t);
       }
     }
+  });
+});
+
+describe("eulogies and send-offs", () => {
+  it("never reads the same line twice in a night, and starts each game somewhere of its own", () => {
+    for (const [list, read] of [[EULOGIES, eulogy], [SENDOFFS, sendoff]] as const) {
+      const night = list.map((_, k) => read("Sam", "game-a", k));
+      expect(new Set(night).size).toBe(list.length);
+      expect(read("Sam", "game-a", list.length)).toBe(night[0]);
+    }
+    const starts = new Set(["a", "b", "c", "d", "e", "f", "g", "h"].map((seed) => eulogy("Sam", seed, 0)));
+    expect(starts.size).toBeGreaterThan(1);
+  });
+
+  it("keeps every line short, opening on the name, with nothing about the guest but the name", () => {
+    for (const line of [...EULOGIES, ...SENDOFFS]) {
+      const text = line("Sam");
+      expect(text.startsWith("Sam. ")).toBe(true);
+      expect(text.length).toBeLessThanOrEqual(170);
+      expect(text).not.toMatch(/\b(he|she|his|her|him)\b/i);
+    }
+  });
+
+  it("never says what a banished guest was before the reveal", () => {
+    for (const line of SENDOFFS) expect(line("Sam")).not.toMatch(/\b(Faithful|Traitor)\b/);
   });
 });

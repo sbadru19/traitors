@@ -125,12 +125,13 @@
 .fireGloss { font-size: calc(var(--u) * 1.9); line-height: 1.35; color: var(--parch-2); max-width: 52ch; }
 
 /* Lobby: name cards slide in as guests join. */
-.lobby { display: grid; grid-template-columns: 1fr 1.25fr; gap: calc(var(--u) * 4); align-items: center; width: 100%; text-align: left; }
-.lobbyLeft { display: grid; gap: calc(var(--u) * 1.8); justify-items: start; }
+.lobby { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: calc(var(--u) * 4); align-items: center; width: 100%; text-align: left; }
+.lobbyLeft { display: grid; gap: calc(var(--u) * 1.8); justify-items: start; min-width: 0; }
+.qrRow > div { min-width: 0; }
 .lobby .mega { font-size: calc(var(--u) * 5.6); }
 .qrRow { display: flex; align-items: center; gap: calc(var(--u) * 2); }
 .qr { width: calc(var(--u) * 14); height: auto; border-radius: 2px; border: 1px solid var(--seam); padding: calc(var(--u) * 0.5); background: var(--parch); }
-.link { font-size: calc(var(--u) * 2.2); font-weight: 700; color: var(--brass-2); }
+.link { font-size: calc(var(--u) * 2.2); font-weight: 700; color: var(--brass-2); max-width: 100%; overflow-wrap: anywhere; }
 .nameGrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 13), 1fr)); gap: calc(var(--u) * 0.8); align-content: center; }
 .nameCard {
   --frame-gap: var(--oak);
@@ -758,6 +759,11 @@
 /* The lobby roll call: name and code until the guest is in, then a tick. */
 .nameCard { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .nameCode { font-family: var(--f-display); letter-spacing: 0.14em; color: var(--brass); }
-.nameTick { color: var(--loch); font-weight: 800; }
+/* Waiting on a guest: the name sits above the code, so the code always shows in full whatever the name's length. */
+.nameOut { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; line-height: 1.12; padding-top: calc(var(--u) * 0.5); padding-bottom: calc(var(--u) * 0.5); }
+.nameOut > span:first-child { font-size: 0.74em; color: var(--parch-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* Once a guest is in, a long name gives way with an ellipsis and the tick always shows. */
+.nameIn > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nameTick { color: var(--loch); font-weight: 800; flex: none; }
 .nameOut { opacity: 0.92; }
 .nameIn { opacity: 0.7; }

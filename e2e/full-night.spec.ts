@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { genericEulogy, genericSendoff } from "../lib/script";
 
-import { Game, NAMES, type Guest, exact } from "./game";
+import { anyEulogy, anySendoff, Game, NAMES, type Guest, exact } from "./game";
 
 /** A question closes itself 15 s after it opens, plus a 1.5 s grace; the next poll shows the results. */
 const QUESTION_CLOSES_MS = 30_000;
@@ -114,7 +113,7 @@ test("a full first night, then Flip Cup with an undo", async ({ browser, baseURL
     // The host reads the send-off before the allegiance is shown anywhere, and sees what follows.
     const script = host.locator('section[aria-live="polite"]');
     await expect(script).toContainText("Read before you reveal");
-    await expect(script).toContainText(genericSendoff(first.name));
+    await expect(script).toContainText(anySendoff(first.name));
     await expect(script).toContainText("Then tap Reveal allegiance.");
     await expect(host.getByText(/tied for one seat: a re-vote follows\.$/)).toBeVisible();
     await expect(game.tvMain()).not.toContainText(/\bFaithful\b|\bTraitor\b/);
@@ -147,7 +146,7 @@ test("a full first night, then Flip Cup with an undo", async ({ browser, baseURL
     // Before the first reveal the host reads the opener alone: no eulogy until its name is up.
     await expect(script).toContainText("Read aloud");
     await expect(script).toContainText("Then reveal the first murder.");
-    for (const v of victims) await expect(script).not.toContainText(genericEulogy(v.name));
+    for (const v of victims) await expect(script).not.toContainText(anyEulogy(v.name));
     for (const v of victims) {
       await expect(v.page.getByRole("heading", { name: "Breakfast" })).toBeVisible();
       await expect(v.page.getByRole("heading", { name: /You were murdered/ })).toHaveCount(0);
@@ -179,8 +178,8 @@ test("a full first night, then Flip Cup with an undo", async ({ browser, baseURL
     const v2 = victims.find((v) => v !== v1)!;
     // Victim 1's name is up; the host reads that eulogy alone, and victim 2 is on no screen yet.
     await expect(tv.locator("main ul li", { hasText: v1.name })).toBeVisible();
-    await expect(script).toContainText(genericEulogy(v1.name));
-    await expect(script).not.toContainText(genericEulogy(v2.name));
+    await expect(script).toContainText(anyEulogy(v1.name));
+    await expect(script).not.toContainText(anyEulogy(v2.name));
     await expect(script).toContainText("Then reveal the second murder.");
     await expect(game.tvMain()).not.toContainText(v2.name);
     game.out.add(v1.name);
@@ -195,8 +194,8 @@ test("a full first night, then Flip Cup with an undo", async ({ browser, baseURL
     await game.next("Reveal the second murder on the TV");
     await expect(tv.locator("main ul li")).toHaveCount(2);
     for (const v of victims) await expect(tv.locator("main ul li", { hasText: exact(v.name) })).toBeVisible();
-    await expect(script).toContainText(genericEulogy(v2.name));
-    await expect(script).not.toContainText(genericEulogy(v1.name));
+    await expect(script).toContainText(anyEulogy(v2.name));
+    await expect(script).not.toContainText(anyEulogy(v1.name));
     await expect(script).not.toContainText("Then reveal");
     game.out.add(v2.name);
     await expect(v2.page.getByRole("heading", { name: "You were murdered in round 1." })).toBeVisible();
