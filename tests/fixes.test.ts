@@ -146,6 +146,44 @@ describe("S3: host PIN limiting", () => {
   });
 });
 
+describe("the host sets a PIN of their own", () => {
+  const made = async () => {
+    const svc = new Service(new MemoryStore());
+    const g = await svc.createGame({ slug: "pins", names: NAMES, settings: { traitors: 5 } }, seeded(3), T0);
+    return { svc, old: g.hostPin };
+  };
+
+  it("opens the host screen with the new PIN and no longer with the old one", async () => {
+    const { svc, old } = await made();
+    expect(hostActionSchema.parse({ type: "pin.set", pin: "123 456" })).toEqual({ type: "pin.set", pin: "123 456" });
+    await svc.hostAction("pins", { type: "pin.set", pin: "123 456" }, seeded(4), T0);
+    expect(await pinLogin("pins", "123456", "5.5.5.5", svc)).toEqual({ ok: true, gid: "pins" });
+    expect(await pinLogin("pins", old, "5.5.5.5", svc)).toBe("wrong");
+    const state = (await svc.loadState("pins"))!;
+    expect(hostView(state, await svc.loadSubs(state)).links.pin).toBe("123456");
+  });
+
+  it("refuses anything but six digits and keeps the PIN it had", async () => {
+    const { svc, old } = await made();
+    for (const pin of ["", "12345", "1234567", "abcdef", "12 34"]) {
+      await expect(svc.hostAction("pins", { type: "pin.set", pin }, seeded(4), T0)).rejects.toThrow(/six digits/i);
+    }
+    expect((await svc.loadState("pins"))!.hostPin).toBe(old);
+  });
+
+  it("is not something Undo takes back", async () => {
+    const { svc } = await made();
+    await svc.hostAction("pins", { type: "settings.set", settings: { traitors: 4 } }, seeded(4), T0);
+    await svc.hostAction("pins", { type: "pin.set", pin: "123456" }, seeded(4), T0);
+    const before = (await svc.loadState("pins"))!;
+    expect(before.undo?.last).toBe("settings.set");
+    await svc.hostAction("pins", { type: "undo" }, seeded(4), T0);
+    const after = (await svc.loadState("pins"))!;
+    expect(after.settings.traitors).toBe(5);
+    expect(after.hostPin).toBe("123456");
+  });
+});
+
 /* ---------------- S4 ---------------- */
 
 describe("S4: Traitor chat has its own version", () => {

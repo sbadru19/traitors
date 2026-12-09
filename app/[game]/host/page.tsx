@@ -185,12 +185,12 @@ export default function Host() {
         {ctx && ctx.v.allegiance && <Allegiance v={ctx.v} />}
         {ctx && ctx.v.phase !== "lobby" && <Codes {...ctx} toast={toast} collapsed />}
         {ctx && ctx.v.phase !== "lobby" && <GameSettings v={ctx.v} />}
-        {ctx && ctx.v.phase !== "lobby" && <Links v={ctx.v} toast={toast} collapsed />}
+        {ctx && ctx.v.phase !== "lobby" && <Links {...ctx} toast={toast} collapsed />}
       </div>
 
       <div className={s.panels}>
         {!v && <Ended />}
-        {ctx && ctx.v.phase === "lobby" && <Links v={ctx.v} toast={toast} />}
+        {ctx && ctx.v.phase === "lobby" && <Links {...ctx} toast={toast} />}
         {ctx && ctx.v.signups && <SignUps {...ctx} />}
         {ctx && ctx.v.phase === "lobby" && <Setup {...ctx} />}
         {ctx && ctx.v.phase === "lobby" && <Codes {...ctx} toast={toast} />}
@@ -307,8 +307,10 @@ function Ended() {
 }
 
 /** Where the host screen and the TV live, and the PIN that opens the host screen on another device. */
-function Links({ v, toast, collapsed }: { v: HostView; toast: (m: string, k?: "error" | "info") => void; collapsed?: boolean }) {
+function Links({ v, run, busy, toast, collapsed }: Ctx & { toast: (m: string, k?: "error" | "info") => void; collapsed?: boolean }) {
   const [origin, setOrigin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const digits = newPin.replace(/\D/g, "");
   useEffect(() => setOrigin(window.location.origin), []);
   async function copy(t: string) {
     try {
@@ -335,6 +337,26 @@ function Links({ v, toast, collapsed }: { v: HostView; toast: (m: string, k?: "e
         </button>
         <span className="muted">Open the address on any phone and type the PIN. Give it only to a co-host.</span>
       </div>
+      <details className={s.fold}>
+        <summary className={s.summary}>Change the PIN</summary>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await run({ type: "pin.set", pin: digits }, { ok: `The host PIN is now ${digits.slice(0, 3)} ${digits.slice(3)}.` })) setNewPin("");
+          }}
+        >
+          <label className="lbl" htmlFor="new-pin">
+            New PIN, six digits
+          </label>
+          <div className={s.row}>
+            <input id="new-pin" className={`field ${s.grow}`} value={newPin} inputMode="numeric" maxLength={7} placeholder="000 000" autoComplete="off" onChange={(e) => setNewPin(e.target.value)} />
+            <button className="btn" disabled={busy || digits.length !== 6}>
+              Save
+            </button>
+          </div>
+          <p className="muted">Anyone with the PIN sees who the Traitors are, so pick one the room won&apos;t guess. Phones already on this screen stay signed in.</p>
+        </form>
+      </details>
       <p className="lbl">TV</p>
       <p className={s.codeText}>{tv}</p>
       <div className={s.row}>

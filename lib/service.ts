@@ -69,7 +69,7 @@ const HISTORY_MAX = 20;
 const NOTES_MAX = 200;
 /** Host actions that never go on the undo history: too noisy, or not safe to reverse. */
 const NOT_UNDOABLE = new Set<HostAction["type"]>([
-  "timer.toggle", "timer.set", "undo", "game.rematch", "player.signOut", "player.restore", "player.regenerateCode", "game.new", "game.end",
+  "timer.toggle", "timer.set", "undo", "game.rematch", "player.signOut", "player.restore", "player.regenerateCode", "pin.set", "game.new", "game.end",
 ]);
 
 export interface NewGame {

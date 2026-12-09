@@ -251,7 +251,7 @@ describe("a game guests sign themselves into", () => {
   it("tells a guest whose name is taken how to get back to their own seat", async () => {
     const { reg } = await open();
     await reg("Bob");
-    await expect(reg("Bob")).rejects.toThrow(/If that's you.*code/i);
+    await expect(reg("Bob")).rejects.toThrow(/add a last initial.*see the host/i);
   });
 
   it("releases only its own lock", async () => {

@@ -287,6 +287,7 @@ export type HostAction =
   | { type: "roster.add"; name: string }
   | { type: "roster.rename"; pid: string; name: string }
   | { type: "player.regenerateCode"; pid: string }
+  | { type: "pin.set"; pin: string }
   | { type: "player.signOut"; pid: string }
   | { type: "player.restore"; pid: string }
   | { type: "settings.set"; settings: Partial<Settings> }

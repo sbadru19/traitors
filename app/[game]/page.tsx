@@ -42,11 +42,6 @@ export default async function GameDoor({ params }: { params: Promise<{ game: str
         <>
           <p className={`lede ${s.lede}`}>Type your first name to take your seat.</p>
           <NameForm game={gid} />
-          <details className={s.already}>
-            <summary>Already signed up on another phone?</summary>
-            <p className="muted">Enter the code from that phone, or ask the host for it.</p>
-            <JoinForm />
-          </details>
         </>
       ) : (
         <>

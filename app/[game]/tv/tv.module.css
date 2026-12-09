@@ -128,7 +128,9 @@
 .lobby { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: calc(var(--u) * 4); align-items: center; width: 100%; text-align: left; }
 .lobbyLeft { display: grid; gap: calc(var(--u) * 1.8); justify-items: start; min-width: 0; }
 .qrRow > div { min-width: 0; }
-.lobby .mega { font-size: calc(var(--u) * 5.6); }
+.lobby .mega { font-size: calc(var(--u) * 6); }
+/* "Welcome to" sits on a line of its own above the name, so the title never breaks into three. */
+.megaLead { display: block; font-size: 0.46em; letter-spacing: 0.16em; color: var(--parch-2); margin-bottom: calc(var(--u) * 0.6); }
 .qrRow { display: flex; align-items: center; gap: calc(var(--u) * 2); }
 .qr { width: calc(var(--u) * 14); height: auto; border-radius: 2px; border: 1px solid var(--seam); padding: calc(var(--u) * 0.5); background: var(--parch); }
 .link { font-size: calc(var(--u) * 2.2); font-weight: 700; color: var(--brass-2); max-width: 100%; overflow-wrap: anywhere; }

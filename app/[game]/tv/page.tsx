@@ -274,8 +274,9 @@ function Lobby({ v }: { v: TvView }) {
   return (
     <div className={s.lobby}>
       <div className={s.lobbyLeft}>
-        <p className={s.eyebrow}>{v.settings.title === "Traitors" ? "Game night" : "Traitors"}</p>
-        <h1 className={s.mega}>{v.settings.title}</h1>
+        <h1 className={s.mega}>
+          <span className={s.megaLead}>Welcome to</span> Traitors
+        </h1>
         <div className={s.qrRow}>
           {qr && <img src={qr} alt="QR code to join the game" className={s.qr} />}
           <div>

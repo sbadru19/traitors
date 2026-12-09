@@ -23,6 +23,7 @@ export const hostActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("roster.add"), name: z.string().max(60) }),
   z.object({ type: z.literal("roster.rename"), pid: id, name: z.string().max(60) }),
   z.object({ type: z.literal("player.regenerateCode"), pid: id }),
+  z.object({ type: z.literal("pin.set"), pin: z.string().max(20) }),
   z.object({ type: z.literal("player.signOut"), pid: id }),
   z.object({ type: z.literal("player.restore"), pid: id }),
   z.object({ type: z.literal("settings.set"), settings: settingsSchema }),

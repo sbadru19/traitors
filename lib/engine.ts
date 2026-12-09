@@ -229,7 +229,7 @@ export function signUp(g: GameState, raw: string, rng: Rng): Player {
   const name = cleanName(raw).slice(0, SIGNUP_NAME_MAX).trim();
   if (!/[\p{L}\p{N}]/u.test(name)) fail("Enter a name.");
   const holder = g.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
-  if (holder) fail(`${holder.name} is already signed up. If that's you, tap "Already signed up on another phone?" and enter your code, or ask the host for it. If not, add a last initial.`);
+  if (holder) fail(`${holder.name} is already signed up. If that's someone else, add a last initial. If it's you, see the host.`);
   const p = addPlayer(g, name, rng);
   p.self = true;
   return p;
@@ -638,6 +638,13 @@ export function applyHost(input: GameState, subs: Subs, a: HostAction, rng: Rng 
       if (!p) fail("That guest isn't in this game.");
       p!.code = makeCode(rng, new Set(g.players.map((x) => x.code)));
       p!.sess = (p!.sess ?? 0) + 1;
+      break;
+    }
+    case "pin.set": {
+      // The host's own choice of PIN: six digits, however they were spaced. Phones already on the host screen stay on it.
+      const pin = a.pin.replace(/[\s-]/g, "");
+      if (!/^\d{6}$/.test(pin)) fail("A host PIN is six digits.");
+      g.hostPin = pin;
       break;
     }
     case "player.signOut": {

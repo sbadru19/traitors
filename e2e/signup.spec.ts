@@ -35,9 +35,32 @@ test("guests sign up at the door by name, then the host closes sign-ups and deal
 
   const tv = await (await ctx({ width: 1920, height: 1080 })).newPage();
   await tv.goto(`/${slug}/tv`);
-  await expect(tv.getByRole("heading", { name: "Adeel's 40th" })).toBeVisible();
+  await expect(tv.getByRole("heading", { name: "Welcome to Traitors" })).toBeVisible();
   await expect(tv.getByText("Want to play? Scan this, or go to")).toBeVisible();
   await expect(tv.getByAltText("QR code to join the game")).toBeVisible();
+
+  // The host swaps the PIN the wizard gave for one of their own; a second phone gets in with it.
+  await host.getByText("Change the PIN").click();
+  await host.getByLabel("New PIN, six digits").fill("246 810");
+  await host.getByRole("button", { name: "Save" }).click();
+  await expect(host.getByText("PIN 246 810")).toBeVisible();
+  const coHost = await (await ctx(PHONE)).newPage();
+  await coHost.goto(`/${slug}/host`);
+  await coHost.getByLabel("Host PIN").fill((await made.json()).pin);
+  await coHost.getByRole("button", { name: "Open the host screen" }).click();
+  await expect(coHost.getByText(/doesn't open this game/)).toBeVisible();
+  await coHost.getByLabel("Host PIN").fill("246810");
+  await coHost.getByRole("button", { name: "Open the host screen" }).click();
+  await expect(coHost.getByRole("heading", { name: "Sign-ups" })).toBeVisible();
+  await coHost.close();
+
+  // The door asks for a first name and nothing else while sign-ups are open.
+  const door = await (await ctx(PHONE)).newPage();
+  await door.goto(`/${slug}`);
+  await expect(door.getByLabel("Your first name")).toBeVisible();
+  await expect(door.getByText(/another phone/)).toHaveCount(0);
+  await expect(door.getByLabel(/code/i)).toHaveCount(0);
+  await door.close();
 
   // Each guest opens the address behind the QR code and types a name.
   const phones: Page[] = [];
