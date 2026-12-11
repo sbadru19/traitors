@@ -74,9 +74,9 @@ function narration(v: TvView): string {
 }
 
 function stageTitle(v: TvView) {
-  if (v.phase === "lobby") return "Welcome";
+  // The lobby and the welcome briefing both carry a large "Welcome to" heading, so the bar stays empty.
+  if (v.phase === "lobby" || v.phase === "welcome") return "";
   if (v.phase === "reveal") return "Roles";
-  if (v.phase === "welcome") return "Welcome";
   if (v.phase === "over") return "Game over";
   if (v.stage.startsWith("roundtable")) return v.inFireLoop ? "Fire of Truth" : "Round Table";
   return { breakfast: "Breakfast", mission: "Mission", trivia: "Mission", charades: "Mission", tune: "Mission", night: "Night", fire: "Fire of Truth" }[v.stage] ?? "";
