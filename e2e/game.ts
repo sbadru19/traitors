@@ -121,7 +121,7 @@ export class Game {
     // A page on the origin first, so the create request is same-origin and its cookie lands.
     await this.host.goto("/new");
     const r = await ctx.request.post("/api/games", {
-      data: { slug, names: NAMES, settings: { ...DEFAULTS, ...settings } },
+      data: { slug, hostName: "E2E Host", names: NAMES, settings: { ...DEFAULTS, ...settings } },
       headers: { origin: this.baseURL },
     });
     expect(r.ok(), await r.text()).toBe(true);

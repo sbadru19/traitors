@@ -22,7 +22,7 @@ function seeded(seed = 42) {
 async function setup(seed = 7, names = NAMES, store = new MemoryStore()) {
   const svc = new Service(store);
   const rng = seeded(seed);
-  await svc.createGame({ slug: "game1", names: names, settings: { traitors: 5 } }, rng, T0);
+  await svc.createGame({ hostName: "Sam", slug: "game1", names: names, settings: { traitors: 5 } }, rng, T0);
   const gid = "game1";
   const st = async () => (await svc.load(gid))!;
   const host = (a: HostAction, now = T0) => svc.hostAction(gid, a, rng, now);
@@ -84,7 +84,7 @@ describe("S1: unpredictable codes", () => {
       throw new Error("Math.random must not be used");
     });
     const svc = new Service(new MemoryStore());
-    const g = await svc.createGame({ slug: "game1", names: NAMES, settings: { traitors: 5 } });
+    const g = await svc.createGame({ hostName: "Sam", slug: "game1", names: NAMES, settings: { traitors: 5 } });
     expect(g.players).toHaveLength(23);
     await svc.hostAction(g.id, { type: "deal" });
     await svc.hostAction(g.id, { type: "start" });
@@ -131,7 +131,7 @@ describe("S2: the host session", () => {
 describe("S3: host PIN limiting", () => {
   it("counts only wrong PINs, 10 a minute per address and 40 per game, even when they arrive at once", async () => {
     const svc = new Service(new MemoryStore());
-    const g = await svc.createGame({ slug: "pins", names: NAMES, settings: { traitors: 5 } }, seeded(3), T0);
+    const g = await svc.createGame({ hostName: "Sam", slug: "pins", names: NAMES, settings: { traitors: 5 } }, seeded(3), T0);
     for (let i = 0; i < 30; i++) expect(await pinLogin("pins", g.hostPin, "5.5.5.5", svc)).toEqual({ ok: true, gid: "pins" });
     expect(await pinLogin("PINS", `${g.hostPin.slice(0, 3)} ${g.hostPin.slice(3)}`, "5.5.5.5", svc)).toEqual({ ok: true, gid: "pins" });
     expect(await pinLogin("other", g.hostPin, "5.5.5.5", svc)).toBe("wrong");
@@ -149,7 +149,7 @@ describe("S3: host PIN limiting", () => {
 describe("the host sets a PIN of their own", () => {
   const made = async () => {
     const svc = new Service(new MemoryStore());
-    const g = await svc.createGame({ slug: "pins", names: NAMES, settings: { traitors: 5 } }, seeded(3), T0);
+    const g = await svc.createGame({ hostName: "Sam", slug: "pins", names: NAMES, settings: { traitors: 5 } }, seeded(3), T0);
     return { svc, old: g.hostPin };
   };
 
@@ -569,22 +569,22 @@ describe("C6: creating a game twice", () => {
   it("returns the game just created for the same names within 15 seconds, and calls the slug taken otherwise", async () => {
     const svc = new Service(new MemoryStore());
     const rng = seeded(1);
-    const a = await svc.createGame({ slug: "game1", names: NAMES }, rng, T0);
-    const b = await svc.createGame({ slug: "game1", names: [...NAMES] }, rng, T0 + 5_000);
+    const a = await svc.createGame({ hostName: "Sam", slug: "game1", names: NAMES }, rng, T0);
+    const b = await svc.createGame({ hostName: "Sam", slug: "game1", names: [...NAMES] }, rng, T0 + 5_000);
     expect(b.id).toBe(a.id);
     expect(b.hostPin).toBe(a.hostPin);
-    await expect(svc.createGame({ slug: "game1", names: NAMES }, rng, T0 + 16_000)).rejects.toThrow(/taken/);
-    await expect(svc.createGame({ slug: "game1", names: [...NAMES, "Late"] }, rng, T0 + 5_000)).rejects.toThrow(/taken/);
-    const c = await svc.createGame({ slug: "Game Two!", names: NAMES }, rng, T0);
+    await expect(svc.createGame({ hostName: "Sam", slug: "game1", names: NAMES }, rng, T0 + 16_000)).rejects.toThrow(/taken/);
+    await expect(svc.createGame({ hostName: "Sam", slug: "game1", names: [...NAMES, "Late"] }, rng, T0 + 5_000)).rejects.toThrow(/taken/);
+    const c = await svc.createGame({ hostName: "Sam", slug: "Game Two!", names: NAMES }, rng, T0);
     expect(c.id).toBe("game-two");
-    await expect(svc.createGame({ slug: "api", names: NAMES }, rng, T0)).rejects.toThrow(/taken/);
-    await expect(svc.createGame({ slug: "ab", names: NAMES }, rng, T0)).rejects.toThrow(/3 to 24/);
+    await expect(svc.createGame({ hostName: "Sam", slug: "api", names: NAMES }, rng, T0)).rejects.toThrow(/taken/);
+    await expect(svc.createGame({ hostName: "Sam", slug: "ab", names: NAMES }, rng, T0)).rejects.toThrow(/3 to 24/);
   });
 
   it("start over keeps the slug and PIN, signs every phone out, and frees codes; close frees the slug", async () => {
     const svc = new Service(new MemoryStore());
     const rng = seeded(1);
-    const a = await svc.createGame({ slug: "game1", names: NAMES }, rng, T0);
+    const a = await svc.createGame({ hostName: "Sam", slug: "game1", names: NAMES }, rng, T0);
     const p = a.players[0];
     const first = await pollMe(svc, { g: a.id, p: p.id, s: 0 }, "-1");
     const b = await svc.resetGame("game1", NAMES, rng, T0 + 60_000);
@@ -597,15 +597,15 @@ describe("C6: creating a game twice", () => {
     expect(await svc.join(b.players[0].code)).toBeNull();
     expect(await svc.pinMatches("game1", a.hostPin)).toBe(false);
     expect((await pollScreen(svc, "game1", "host", "-1")).body.none).toBe(true);
-    const c = await svc.createGame({ slug: "game1", names: NAMES }, rng, T0 + 90_000);
+    const c = await svc.createGame({ hostName: "Sam", slug: "game1", names: NAMES }, rng, T0 + 90_000);
     expect(await svc.pinMatches("game1", c.hostPin)).toBe(true);
   });
 
   it("keeps guest codes unique across games", async () => {
     const svc = new Service(new MemoryStore());
     // The same seed deals the same codes; the second game must get fresh ones.
-    const a = await svc.createGame({ slug: "one", names: NAMES }, seeded(5), T0);
-    const b = await svc.createGame({ slug: "two", names: NAMES }, seeded(5), T0);
+    const a = await svc.createGame({ hostName: "Sam", slug: "one", names: NAMES }, seeded(5), T0);
+    const b = await svc.createGame({ hostName: "Sam", slug: "two", names: NAMES }, seeded(5), T0);
     const codesA = new Set(a.players.map((p) => p.code));
     for (const p of b.players) expect(codesA.has(p.code)).toBe(false);
     expect(await svc.join(a.players[0].code)).toMatchObject({ gid: "one" });

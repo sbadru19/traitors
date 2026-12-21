@@ -22,7 +22,7 @@ test("guests sign up at the door by name, then the host closes sign-ups and deal
   const host = await hostCtx.newPage();
   await host.goto("/new");
   const made = await hostCtx.request.post("/api/games", {
-    data: { slug, names: [], settings: { selfJoin: true, title: "Adeel's 40th" } },
+    data: { slug, hostName: "E2E Host", names: [], settings: { selfJoin: true, title: "Sam's Birthday" } },
     // An address of its own: the rest of the suite already creates the six games one address may in an hour.
     headers: { origin: baseURL!, "x-forwarded-for": "203.0.113.40" },
   });

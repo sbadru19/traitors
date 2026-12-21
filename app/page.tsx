@@ -11,6 +11,7 @@ export default function Landing() {
       <h1 className={s.title}>Traitors</h1>
       <p className={`lede ${s.lede}`}>Got a code from your host? Enter it to take your seat.</p>
       <JoinForm />
+      <p className="muted">No code? Scan the QR code on the TV and type your name.</p>
       <div className={s.hostBox}>
         <p className={s.hostLede}>Hosting tonight?</p>
         <p className="muted">

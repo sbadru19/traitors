@@ -3,6 +3,7 @@ import {
   signUp, SLUG_RE, slugify, triviaDue, validatePlayer,
   hasSignUps,
 } from "./engine";
+import { cleanHostName, GAMELOG_KEY, GAMELOG_SHOWN, logField, logRecord, parseRecord, stampRun, type GameLogView } from "./gamelog";
 import { getStore, type Store } from "./store";
 import { keysMatch } from "./session";
 import { emptySubs, type GameState, type HostAction, type PlayerAction, type Settings, type Subs } from "./types";
@@ -47,6 +48,16 @@ const parse = <T,>(s: string | null | undefined, d: T): T => {
     return d;
   }
 };
+/** A stored value that is really this game's state, migrated; null for anything else. */
+function gameFrom(raw: string | null, slug: string): GameState | null {
+  const g = parse<GameState | null>(raw, null);
+  if (!g || typeof g !== "object" || g.id !== slug || !g.settings || typeof g.settings !== "object" || !Array.isArray(g.players)) return null;
+  try {
+    return migrate(g);
+  } catch {
+    return null;
+  }
+}
 const flags = (h: Record<string, string>) => Object.fromEntries(Object.keys(h).map((k) => [k, true as const]));
 
 /** A player's session no longer matches the game: signed out by the host, or a regenerated code. */
@@ -67,6 +78,10 @@ const revOf = (g: GameState) => `${g.id}:${g.rev ?? 0}`;
 const NEW_GAME_GRACE_MS = 15_000;
 const HISTORY_MAX = 20;
 const NOTES_MAX = 200;
+/** Host-screen resets one game may make in an hour. Each one is a new run in the permanent log. */
+const RESETS_PER_HOUR = 20;
+export const TOO_MANY_RESETS = "That's a lot of new games for one hour. Try again later.";
+const DAY_MS = 24 * 3600 * 1000;
 /** Host actions that never go on the undo history: too noisy, or not safe to reverse. */
 const NOT_UNDOABLE = new Set<HostAction["type"]>([
   "timer.toggle", "timer.set", "undo", "game.rematch", "player.signOut", "player.restore", "player.regenerateCode", "pin.set", "game.new", "game.end",
@@ -75,6 +90,8 @@ const NOT_UNDOABLE = new Set<HostAction["type"]>([
 export interface NewGame {
   /** The game's name in its URL. Cleaned with `slugify`; must be free. */
   slug: string;
+  /** Who is hosting, for the site's game log. Cleaned; must not be empty. */
+  hostName: string;
   names: string[];
   settings?: Partial<Settings>;
 }
@@ -183,8 +200,21 @@ export class Service {
     const id = g.id;
     return [K.state(id), K.ver(id), K.chatver(id), K.codes(id), K.seen(id), K.joined(id), K.chat(id), K.ghost(id), K.history(id)];
   }
-  private async touch(g: GameState) {
-    await Promise.all(this.coreKeys(g).map((k) => this.s.expire(k, GAME_TTL_S)));
+  /**
+   * Every host action ends here. The game-log write goes out alongside the expiry pushes, so it
+   * rides the same pipelined round trip and never holds the lock any longer.
+   */
+  private async touch(g: GameState, now: number) {
+    await Promise.all([...this.coreKeys(g).map((k) => this.s.expire(k, GAME_TTL_S)), this.writeLog(g, now)]);
+  }
+
+  /** Upserts this run's game-log record. A failure here is logged and swallowed: it must never fail a game action. */
+  private async writeLog(g: GameState, now: number, closedAt: number | null = null) {
+    try {
+      await this.s.hset(GAMELOG_KEY, logField(g), JSON.stringify(logRecord(g, now, closedAt)));
+    } catch (e) {
+      console.error("game log write failed", e);
+    }
   }
 
   /**
@@ -249,12 +279,16 @@ export class Service {
           return prev;
         throw new GameError(`"${gid}" is taken by a game that's still running. Try another name.`);
       }
+      const hostName = cleanHostName(input.hostName ?? "");
+      if (!hostName) throw new GameError("Add your name, so we know who's hosting.");
       const g = newGame(gid, input.names, rng, input.settings ?? {});
       g.createdAt = now;
+      g.hostName = hostName;
+      stampRun(g, now);
       await this.claimCodes(g, rng);
       await this.saveState(g);
       await this.bump(gid);
-      await this.touch(g);
+      await this.touch(g, now);
       return g;
     });
   }
@@ -268,16 +302,20 @@ export class Service {
       const prev = await this.loadState(gid);
       if (!prev) throw new GameError("This game has ended. Create a new one.");
       if (expectV !== undefined && expectV !== revOf(prev)) throw new GameError(BEHIND);
+      if (!(await this.allow(`reset:${gid}`, "all", RESETS_PER_HOUR, 3600))) throw new GameError(TOO_MANY_RESETS);
       await this.clearAll(prev);
       const g = newGame(gid, names, rng, prev.settings);
       g.hostPin = prev.hostPin;
       g.settings = { ...prev.settings };
       g.createdAt = now;
+      if (prev.hostName !== undefined) g.hostName = prev.hostName;
       g.rev = (prev.rev ?? 0) + 1;
+      stampRun(g, now);
       await this.claimCodes(g, rng);
       await this.saveState(g);
       await this.bump(gid);
-      await this.touch(g);
+      // A new createdAt makes this a new run in the log; the one before it was closed by its host.
+      await Promise.all([this.touch(g, now), this.writeLog(prev, now, now)]);
       return g;
     });
   }
@@ -289,10 +327,12 @@ export class Service {
       if (!prev) return false;
       await this.clearAll(prev);
       const codes = [...prev.players, ...(prev.removed ?? [])].map((p) => K.code(p.code));
+      const now = Date.now();
       await Promise.all([
         ...this.coreKeys(prev).map((k) => this.s.del(k)),
         ...codes.map((k) => this.s.del(k)),
         this.s.del(K.due(gid)),
+        this.writeLog(prev, now, now),
       ]);
       // Phones still polling see the version move, load, find no game, and sign out.
       await this.bump(gid);
@@ -335,7 +375,7 @@ export class Service {
     const loaded = await this.loadState(gid);
     if (!loaded) throw new GameError("This game has ended. Create a new one.");
     if (expectV !== undefined && expectV !== revOf(loaded)) throw new GameError(BEHIND);
-    if (action.type === "undo") return this.undo(loaded);
+    if (action.type === "undo") return this.undo(loaded, now);
     const subs = await this.loadSubs(loaded);
     // A trivia question past its time closes before the host's action lands, as it would on any poll.
     const state = this.closeIfDue(loaded, subs, now) ?? loaded;
@@ -351,9 +391,10 @@ export class Service {
     }
     const codesChanged = action.type === "player.regenerateCode" || action.type === "player.restore";
     if (codesChanged) await this.claimCodes(out.state, rng);
+    stampRun(out.state, now);
     await this.saveState(out.state, codesChanged);
     await this.bump(gid);
-    await this.touch(out.state);
+    await this.touch(out.state, now);
     return out;
   }
 
@@ -366,6 +407,8 @@ export class Service {
       const g = await this.loadState(gid);
       if (!g) throw new GameError(NO_GAME);
       const p = signUp(g, name, rng);
+      const now = Date.now();
+      stampRun(g, now);
       // Codes are unique across every live game, not just this one.
       const taken = new Set([...g.players, ...(g.removed ?? [])].map((x) => x.code));
       for (let i = 0; i < 20 && (await this.s.get(K.code(p.code))); i++) p.code = makeCode(rng, taken);
@@ -378,7 +421,7 @@ export class Service {
         this.s.set(K.code(p.code), gid).then(() => this.s.expire(K.code(p.code), LINK_TTL_S)),
       ]);
       await this.bump(gid);
-      await this.touch(g);
+      await this.touch(g, now);
       return { gid, pid: p.id, sess: p.sess ?? 0 };
     }, SIGNUP_LOCK_WAIT_MS);
   }
@@ -421,11 +464,16 @@ export class Service {
    * Puts back the state from before the last undoable host action. Codes and sessions stay as they
    * are now: a code the host replaced, or a phone the host signed out, must not come back.
    */
-  private async undo(cur: GameState) {
+  private async undo(cur: GameState, now: number) {
     const raw = parse<GameState | null>(await this.s.rpop(K.history(cur.id)), null);
     if (!raw) throw new GameError("Nothing to undo.");
     const prev = migrate(raw);
     prev.hostPin = cur.hostPin;
+    // The log's milestones are history: undoing back to the lobby doesn't unstart the game.
+    prev.hostName = cur.hostName ?? prev.hostName;
+    prev.startedAt = cur.startedAt ?? prev.startedAt;
+    prev.finishedAt = cur.finishedAt ?? prev.finishedAt;
+    prev.peakPlayers = Math.max(prev.peakPlayers ?? 0, cur.peakPlayers ?? 0, cur.players.length);
     // A guest the host signed out stays out: off the lobby list, or gone from the game.
     const removed = cur.removed ?? [];
     prev.players = prev.players.filter((p) => !removed.some((r) => r.id === p.id));
@@ -444,8 +492,10 @@ export class Service {
     prev.rev = (cur.rev ?? 0) + 1;
     const depth = Math.max(0, (cur.undo?.depth ?? 0) - 1);
     prev.undo = depth > 0 ? { depth, last: prev.undo?.last ?? null } : undefined;
+    stampRun(prev, now);
     await this.saveState(prev, true);
     await this.bump(cur.id);
+    await this.touch(prev, now);
     return { state: prev, narration: "Undone." as string | undefined };
   }
 
@@ -522,6 +572,57 @@ export class Service {
       }
     }
     await this.bump(gid);
+  }
+
+  /**
+   * Puts games that were running before the log existed into it. Reads only `g:<slug>:state` keys
+   * and writes only absent log fields, so it is safe to run again. The database is shared with
+   * other apps: a value that doesn't parse, doesn't load as a game, or names a different game than
+   * its key is skipped.
+   */
+  async catchUpLog(now = Date.now()): Promise<{ added: number }> {
+    const keys = (await this.s.scan(K.state("*"))).filter((k) => {
+      const m = /^g:([^:]+):state$/.exec(k);
+      return !!m && SLUG_RE.test(m[1]);
+    });
+    let added = 0;
+    for (let i = 0; i < keys.length; i += 100) {
+      const chunk = keys.slice(i, i + 100);
+      const values = await this.s.mget(chunk);
+      for (const [j, raw] of values.entries()) {
+        const g = gameFrom(raw, chunk[j].slice(2, -":state".length));
+        if (!g) continue;
+        try {
+          // The catch-up can't know when the host last acted; their next action fills it in.
+          if (await this.s.hsetNx(GAMELOG_KEY, logField(g), JSON.stringify(logRecord(g, null)))) added++;
+        } catch (e) {
+          console.error("game log catch-up write failed", e);
+        }
+      }
+    }
+    return { added };
+  }
+
+  /**
+   * The latest logged runs, newest first, each marked Live, Ended, or Expired, with a summary
+   * counted over every run. Liveness is one read, for the rows shown only.
+   */
+  async gameLog(now = Date.now()): Promise<GameLogView> {
+    const all = Object.values(await this.s.hgetall(GAMELOG_KEY))
+      .map(parseRecord)
+      .filter((r): r is NonNullable<typeof r> => r !== null)
+      .sort((a, b) => b.createdAt - a.createdAt || (b.lastActiveAt ?? 0) - (a.lastActiveAt ?? 0));
+    const recent = all.filter((r) => r.createdAt && now - r.createdAt <= 30 * DAY_MS).length;
+    const hosts = new Set(all.map((r) => r.host.trim().toLowerCase()).filter(Boolean)).size;
+    const shown = all.slice(0, GAMELOG_SHOWN);
+    if (!shown.length) return { rows: [], total: 0, recent, hosts };
+    const states = await this.s.mget(shown.map((r) => K.state(r.slug)));
+    const rows = shown.map((r, i) => {
+      const live = parse<{ id?: unknown; createdAt?: unknown } | null>(states[i], null);
+      const isLive = !!live && live.id === r.slug && (typeof live.createdAt === "number" ? live.createdAt : 0) === r.createdAt;
+      return { ...r, status: isLive ? ("Live" as const) : r.closedAt ? ("Ended" as const) : ("Expired" as const) };
+    });
+    return { rows, total: all.length, recent, hosts };
   }
 
   /** Fixed-window limiter. Returns false once `max` hits land within `windowS`. */

@@ -25,3 +25,17 @@ describe("MemoryStore lists", () => {
     expect(await m.lrange("missing")).toEqual([]);
   });
 });
+
+describe("MemoryStore scan", () => {
+  it("lists keys matching a glob, as SCAN MATCH does", async () => {
+    const { MemoryStore } = await import("@/lib/store");
+    const m = new MemoryStore();
+    await m.set("g:alpha:state", "1");
+    await m.set("g:beta:state", "2");
+    await m.set("g:beta:codes", "3");
+    await m.hset("g:gamma:state", "f", "v");
+    await m.set("other:g:x:state", "4");
+    expect((await m.scan("g:*:state")).sort()).toEqual(["g:alpha:state", "g:beta:state", "g:gamma:state"]);
+    expect(await m.scan("nothing:*")).toEqual([]);
+  });
+});

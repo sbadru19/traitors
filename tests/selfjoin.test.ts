@@ -20,7 +20,7 @@ function seeded(seed = 42) {
 async function open(settings: Record<string, unknown> = {}, store = new MemoryStore()) {
   const svc = new Service(store);
   const rng = seeded(7);
-  await svc.createGame({ slug: "party", names: [], settings: { selfJoin: true, ...settings } }, rng, T0);
+  await svc.createGame({ hostName: "Sam", slug: "party", names: [], settings: { selfJoin: true, ...settings } }, rng, T0);
   const gid = "party";
   const st = async () => (await svc.load(gid))!;
   const host = (a: HostAction, now = T0) => svc.hostAction(gid, a, rng, now);
@@ -39,7 +39,7 @@ describe("a game guests sign themselves into", () => {
 
   it("still needs names when the host enters them", async () => {
     const svc = new Service(new MemoryStore());
-    await expect(svc.createGame({ slug: "party", names: [] }, seeded(), T0)).rejects.toThrow(/at least 3/);
+    await expect(svc.createGame({ hostName: "Sam", slug: "party", names: [] }, seeded(), T0)).rejects.toThrow(/at least 3/);
   });
 
   it("seats a guest by name, already joined, with a code of their own", async () => {
@@ -108,7 +108,7 @@ describe("a game guests sign themselves into", () => {
 
   it("refuses sign-ups on a game whose host enters the names", async () => {
     const svc = new Service(new MemoryStore());
-    await svc.createGame({ slug: "party", names: ["A", "B", "C", "D", "E"] }, seeded(), T0);
+    await svc.createGame({ hostName: "Sam", slug: "party", names: ["A", "B", "C", "D", "E"] }, seeded(), T0);
     await expect(svc.register("party", "Maya", seeded())).rejects.toThrow(/host/i);
   });
 
@@ -296,7 +296,7 @@ describe("a game guests sign themselves into", () => {
     await host({ type: "deal" });
     expect(await views()).toEqual([null, null]);
     const svc = new Service(new MemoryStore());
-    await svc.createGame({ slug: "listed", names: ["A", "B", "C", "D", "E"] }, seeded(), T0);
+    await svc.createGame({ hostName: "Sam", slug: "listed", names: ["A", "B", "C", "D", "E"] }, seeded(), T0);
     const listed = (await svc.load("listed"))!;
     expect(hostView(listed.state, listed.subs).signups).toBeNull();
   });
@@ -308,7 +308,7 @@ describe("a game guests sign themselves into", () => {
     expect(lines).toContain("You scanned the code and typed your name");
     expect(lines).not.toContain("Each of you has a code from me");
     const svc = new Service(new MemoryStore());
-    await svc.createGame({ slug: "listed", names: ["A", "B", "C", "D", "E"] }, seeded(), T0);
+    await svc.createGame({ hostName: "Sam", slug: "listed", names: ["A", "B", "C", "D", "E"] }, seeded(), T0);
     const listed = (await svc.load("listed"))!;
     expect(hostView(listed.state, listed.subs).script!.lines.join(" ")).toContain("Each of you has a code from me");
   });

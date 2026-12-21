@@ -15,7 +15,7 @@ function seeded(seed = 42) {
 async function setup(seed = 7) {
   const svc = new Service(new MemoryStore());
   const rng = seeded(seed);
-  await svc.createGame({ slug: "game1", names: NAMES, settings: { traitors: 5 } }, rng);
+  await svc.createGame({ hostName: "Sam", slug: "game1", names: NAMES, settings: { traitors: 5 } }, rng);
   const gid = "game1";
   const st = async () => (await svc.load(gid))!;
   const host = (a: HostAction) => svc.hostAction(gid, a, rng);

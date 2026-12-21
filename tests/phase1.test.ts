@@ -22,7 +22,7 @@ function seeded(seed = 42) {
 async function setup(seed = 7, names = NAMES) {
   const svc = new Service(new MemoryStore());
   const rng = seeded(seed);
-  await svc.createGame({ slug: "game1", names: names, settings: { traitors: 5 } }, rng);
+  await svc.createGame({ hostName: "Sam", slug: "game1", names: names, settings: { traitors: 5 } }, rng);
   const gid = "game1";
   const st = async () => (await svc.load(gid))!;
   const host = (a: HostAction, now = T0) => svc.hostAction(gid, a, rng, now);
@@ -113,7 +113,7 @@ describe("defaults", () => {
     const store = new MemoryStore();
     const svc = new Service(store);
     const rng = seeded(4);
-    await svc.createGame({ slug: "game1", names: NAMES, settings: { traitors: 5 } }, rng);
+    await svc.createGame({ hostName: "Sam", slug: "game1", names: NAMES, settings: { traitors: 5 } }, rng);
     const gid = "game1";
     const raw = JSON.parse((await store.get(`g:${gid}:state`))!);
     raw.pot = 545;

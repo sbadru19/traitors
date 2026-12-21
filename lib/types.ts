@@ -230,6 +230,16 @@ export interface GameState {
   /** Server ms when the host created this game. */
   createdAt?: number;
   /**
+   * The name the host typed in the wizard, for the site's own game log. No view carries it.
+   * Missing on games created before the wizard asked.
+   */
+  hostName?: string;
+  /** For the game log: when this run first left the lobby, and first reached its end. */
+  startedAt?: number;
+  finishedAt?: number;
+  /** For the game log: the most players this run has had at once. */
+  peakPlayers?: number;
+  /**
    * How many host snapshots sit in the undo history, and the action type the next undo reverts.
    * Kept in the state so the host view needs no extra read. Missing means nothing to undo.
    */

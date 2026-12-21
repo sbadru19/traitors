@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 
 /**
@@ -10,6 +11,8 @@ function freePort(): string {
   return execFileSync(process.execPath, ["-e", script]).toString().trim();
 }
 process.env.E2E_PORT ??= freePort();
+// A throwaway admin key for the test server's game log, made fresh each run. Never a real one.
+process.env.E2E_ADMIN_KEY ??= `e2e-${randomBytes(18).toString("hex")}`;
 const baseURL = `http://localhost:${process.env.E2E_PORT}`;
 
 export default defineConfig({

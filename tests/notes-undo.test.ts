@@ -19,7 +19,7 @@ async function started(seed = 7, settings: Record<string, unknown> = {}, names =
   const store = new MemoryStore();
   const svc = new Service(store);
   const rng = seeded(seed);
-  await svc.createGame({ slug: "game1", names: names, settings: { traitors: 5 } }, rng, T0);
+  await svc.createGame({ hostName: "Sam", slug: "game1", names: names, settings: { traitors: 5 } }, rng, T0);
   const gid = "game1";
   const st = async () => (await svc.load(gid))!;
   const host = (a: HostAction, now = T0) => svc.hostAction(gid, a, rng, now);

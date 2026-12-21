@@ -19,6 +19,13 @@ const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(KV_|REDIS|UPSTASH_|VERCEL)/i.test(k)));
 Object.assign(env, {
   SESSION_SECRET: randomBytes(32).toString("hex"),
+  // The game log's key: the one playwright.config.ts made for this run, never one from the shell.
+  ADMIN_KEY: process.env.E2E_ADMIN_KEY ?? "",
+  // A made-up site table for e2e/usage.spec.ts, never one from the shell.
+  USAGE_SITES: JSON.stringify({
+    "demo-quiz": { name: "Demo Quiz", events: { "quiz-start": "Quizzes started" }, origins: ["https://quiz.example.com"], accept: ["quiz-start"] },
+    "demo-cards": { name: "Demo Cards", events: { "deal-start": "Deals" } },
+  }),
   __NEXT_PROCESSED_ENV: "true",
   NEXT_TELEMETRY_DISABLED: "1",
 });

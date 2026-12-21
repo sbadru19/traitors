@@ -22,7 +22,7 @@ async function tune(opts: { players?: number; ghosts?: number; start?: boolean; 
   const store = new MemoryStore();
   const svc = new Service(store);
   const rng = seeded(opts.seed ?? 7);
-  await svc.createGame({ slug: "game1", names: names(opts.players ?? 12), settings: { traitors: 5 } }, rng);
+  await svc.createGame({ hostName: "Sam", slug: "game1", names: names(opts.players ?? 12), settings: { traitors: 5 } }, rng);
   const gid = "game1";
   const st = async () => (await svc.load(gid))!;
   const host = (a: HostAction, now = T0) => svc.hostAction(gid, a, rng, now);

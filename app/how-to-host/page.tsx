@@ -33,7 +33,7 @@ export default function HowToHost() {
         <h2 className={s.h2}>Set up</h2>
         <ol className={s.steps}>
           <li>
-            Tap <Link href="/new">Create a game</Link>. Name it, choose how guests get in, pick the missions and trivia categories. The defaults are
+            Tap <Link href="/new">Create a game</Link>. Name it and add your own name (guests never see it), choose how guests get in, pick the missions and trivia categories. The defaults are
             good.
           </li>
           <li>

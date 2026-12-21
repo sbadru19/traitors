@@ -177,6 +177,12 @@ export function rematch(prev: GameState, rng: Rng): GameState {
     shield: false, dagger: false, out: null, recruited: null, sess: p.sess ?? 0, ...(p.self ? { self: true as const } : {}),
   }));
   g.rev = (prev.rev ?? 0) + 1;
+  // The same run for the site's game log: same host, same creation, its milestones kept.
+  g.createdAt = prev.createdAt;
+  g.hostName = prev.hostName;
+  g.startedAt = prev.startedAt;
+  g.finishedAt = prev.finishedAt;
+  g.peakPlayers = Math.max(prev.peakPlayers ?? 0, prev.players.length);
   g.log.push({ r: 0, t: "A second game begins with the same guests." });
   return g;
 }

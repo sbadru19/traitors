@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { bad, clientIp, handle, ipBucket, json, readJson, sameOrigin } from "@/lib/http";
-import { createGameSchema } from "@/lib/schemas";
+import { parseCreateGame } from "@/lib/schemas";
 import { Service } from "@/lib/service";
 import { cookieOptions, HOST_COOKIE, sign } from "@/lib/session";
 
@@ -18,8 +18,8 @@ export function POST(req: Request) {
     const who = ipBucket(await clientIp());
     if (!(await svc.allow("create", who, PER_IP_HOUR, 3600))) return bad("That's a lot of games for one hour. Try again later.", 429);
     if (!(await svc.allow("create", "all", SITE_HOUR, 3600))) return bad("The castle is full right now. Try again in a little while.", 429);
-    const { slug, names, settings } = createGameSchema.parse(await readJson(req, 20_000));
-    const g = await svc.createGame({ slug, names, settings });
+    const { slug, hostName, names, settings } = parseCreateGame(await readJson(req, 20_000));
+    const g = await svc.createGame({ slug, hostName, names, settings });
     (await cookies()).set(HOST_COOKIE, sign({ host: 1, g: g.id }), cookieOptions);
     return json({ ok: true, id: g.id, pin: g.hostPin });
   });

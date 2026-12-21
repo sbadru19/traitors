@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GameError } from "./engine";
 
 const id = z.string().min(1).max(32);
 const names = z.array(z.string().max(60)).max(40);
@@ -89,7 +90,25 @@ export const playerActionSchema = z.discriminatedUnion("type", [
 export const hostEnvelopeSchema = z.object({ expectV: z.string().max(64).optional() });
 
 /** POST /api/games: the setup wizard's one request. */
-export const createGameSchema = z.object({ slug: z.string().max(60), names, settings: settingsSchema.optional() });
+export const createGameSchema = z.object({
+  slug: z.string().max(60),
+  /** Who is hosting, for the site's own game log. No guest or TV ever sees it. */
+  hostName: z.string().trim().min(1).max(40),
+  names,
+  settings: settingsSchema.optional(),
+});
+
+/** What a create request with no host name hears: most likely a wizard tab opened before the name box existed. */
+export const HOST_NAME_MISSING = "Add your name to create the game. If you don't see a box for it, reload this page.";
+
+/** A create request, with a missing or empty host name answered plainly instead of as a malformed request. */
+export function parseCreateGame(body: unknown) {
+  if (body && typeof body === "object" && !Array.isArray(body)) {
+    const { hostName } = body as { hostName?: unknown };
+    if (hostName === undefined || (typeof hostName === "string" && !hostName.trim())) throw new GameError(HOST_NAME_MISSING);
+  }
+  return createGameSchema.parse(body);
+}
 
 /** POST /api/host/login: the game's address and its host PIN. */
 export const loginSchema = z.object({ game: z.string().max(60), pin: z.string().max(20) });

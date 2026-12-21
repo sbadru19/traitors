@@ -22,7 +22,20 @@ export interface Store {
   ltrim(key: string, start: number, stop: number): Promise<void>;
   /** Remove and return the last item, or null when the list is empty. */
   rpop(key: string): Promise<string | null>;
+  /** Every key matching a glob pattern (`*` only), as a full SCAN MATCH cursor loop. */
+  scan(pattern: string): Promise<string[]>;
+  /** Several hashes in one round trip. A missing key, or one that isn't a hash, reads as {}. */
+  hgetallMany(keys: string[]): Promise<Record<string, string>[]>;
+  /** Several hash writes, in order, in one round trip. */
+  hbatch(ops: HashOp[]): Promise<void>;
 }
+
+export type HashOp =
+  | { op: "hset"; key: string; field: string; value: string }
+  | { op: "hsetnx"; key: string; field: string; value: string }
+  | { op: "hincrby"; key: string; field: string; by: number };
+
+const isHash = (v: unknown): v is Record<string, string> => !!v && typeof v === "object" && !Array.isArray(v);
 
 export class MemoryStore implements Store {
   private kv = new Map<string, { v: unknown; exp?: number }>();
@@ -115,6 +128,26 @@ export class MemoryStore implements Store {
     if (!l.length) this.kv.delete(k);
     return v;
   }
+  async scan(pattern: string) {
+    const re = new RegExp(`^${pattern.split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`);
+    return [...this.kv.keys()].filter((k) => this.live(k) && re.test(k));
+  }
+  async hgetallMany(keys: string[]) {
+    return keys.map((k) => {
+      const v = this.live(k)?.v;
+      return isHash(v) ? { ...v } : {};
+    });
+  }
+  async hbatch(ops: HashOp[]) {
+    for (const o of ops) {
+      const e = this.live(o.key);
+      const h = (e?.v as Record<string, string>) ?? {};
+      if (o.op === "hset") h[o.field] = o.value;
+      else if (o.op === "hsetnx") h[o.field] ??= o.value;
+      else h[o.field] = String(Number(h[o.field] ?? 0) + o.by);
+      this.kv.set(o.key, { v: h, exp: e?.exp });
+    }
+  }
 }
 
 /** With automaticDeserialization off, Upstash answers HGETALL with a flat [field, value, ...] list. */
@@ -179,6 +212,34 @@ class UpstashStore implements Store {
   async rpop(k: string) {
     const v = await this.r.rpop<string>(k);
     return v === null || v === undefined ? null : String(v);
+  }
+  async scan(pattern: string) {
+    const out: string[] = [];
+    let cursor = "0";
+    do {
+      const [next, keys] = await this.r.scan(cursor, { match: pattern, count: 500 });
+      out.push(...keys);
+      cursor = String(next);
+    } while (cursor !== "0");
+    return [...new Set(out)];
+  }
+  async hgetallMany(keys: string[]) {
+    if (!keys.length) return [];
+    const p = this.r.pipeline();
+    for (const k of keys) p.hgetall(k);
+    // Per-command errors, so one key of the wrong type reads as empty instead of failing the rest.
+    const out = await p.exec<unknown[]>({ keepErrors: true });
+    return out.map((x) => (x.error ? {} : flatHashToRecord(x.result)));
+  }
+  async hbatch(ops: HashOp[]) {
+    if (!ops.length) return;
+    const p = this.r.pipeline();
+    for (const o of ops) {
+      if (o.op === "hset") p.hset(o.key, { [o.field]: o.value });
+      else if (o.op === "hsetnx") p.hsetnx(o.key, o.field, o.value);
+      else p.hincrby(o.key, o.field, o.by);
+    }
+    await p.exec();
   }
 }
 

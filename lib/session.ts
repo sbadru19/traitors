@@ -34,6 +34,12 @@ export function verify<T extends Record<string, unknown>>(token: string | undefi
   }
 }
 
+/**
+ * Ties the admin cookie to the admin key in force when it was minted, without carrying the key:
+ * change ADMIN_KEY and every admin cookie stops working.
+ */
+export const adminKeyTag = (key: string) => mac(`admin-key:${key}`).slice(0, 22);
+
 /** An unguessable stand-in for the chat counter, so only a phone that was sent it can echo it back. Per phone, so two Traitors never hold the same one. */
 export const chatTag = (gid: string, pid: string, n: number) => mac(`chat:${gid}:${pid}:${n}`).slice(0, 12);
 /** The same for one guest's private notepad counter. Looks exactly like a chat tag. */

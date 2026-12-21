@@ -1,0 +1,57 @@
+.page { max-width: 1240px; margin: 0 auto; padding: 32px var(--gutter-r) 72px var(--gutter-l); display: grid; gap: 28px; }
+.head { display: grid; gap: 10px; }
+.title { font-size: clamp(28px, 6vw, 40px); letter-spacing: 0.08em; color: var(--parch); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { flex-basis: 100%; font-size: 15px; }
+
+/* Three counts, read at a glance. */
+.summary { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--seam); border-radius: var(--radius); background: var(--oak); }
+.summary > div { padding: 14px 16px; }
+.summary > div + div { border-left: 1px solid var(--etched); }
+.summary dt { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); font-weight: 700; }
+.summary dd { margin: 4px 0 0; font-family: var(--f-display); font-size: 30px; font-variant-numeric: tabular-nums; color: var(--parch); }
+
+/* The runs. A table on a laptop, one card a game on a phone. */
+.table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.table th {
+  text-align: left; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); font-weight: 700;
+  padding: 0 12px 10px 0; border-bottom: 1px solid var(--seam); white-space: nowrap;
+}
+.table td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--etched); vertical-align: top; color: var(--parch-2); }
+.table .num { text-align: right; }
+.game { display: grid; gap: 2px; min-width: 0; }
+.gameTitle { color: var(--parch); font-weight: 600; overflow-wrap: anywhere; }
+.game a { color: var(--brass); text-decoration: none; border-bottom: 1px solid var(--seam); justify-self: start; overflow-wrap: anywhere; }
+.game a:hover { border-color: var(--brass); }
+.when { white-space: nowrap; }
+
+.status { display: inline-block; padding: 2px 8px; border: 1px solid var(--etched); border-radius: 2px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.stLive { color: var(--ink); background: var(--brass); border-color: var(--brass); }
+.stEnded { color: var(--parch-2); }
+.stExpired { color: var(--faint); }
+
+/* The owner's other game sites, below the log. Same table, same phone cards. */
+.section { display: grid; gap: 14px; padding-top: 12px; border-top: 1px solid var(--seam); }
+.subtitle { font-size: clamp(22px, 4.5vw, 28px); letter-spacing: 0.06em; color: var(--parch); }
+.lede { margin: 0; color: var(--parch-2); }
+.wide { overflow-wrap: anywhere; min-width: 0; }
+
+@media (max-width: 860px) {
+  .summary dd { font-size: 24px; }
+  .table, .table tbody, .table tr, .table td { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .table tbody { display: grid; gap: 12px; }
+  .table tr {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; padding: 14px 16px;
+    border: 1px solid var(--seam); border-radius: var(--radius); background: var(--oak);
+  }
+  .table td { padding: 0; border: 0; }
+  .table td::before {
+    content: attr(data-label); display: block; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); font-weight: 700;
+  }
+  .table .num { text-align: left; }
+  .table td.gameCell { grid-column: 1 / -1; order: -1; }
+  .table td.gameCell::before { display: none; }
+  .table td.wide { grid-column: 1 / -1; }
+  .gameTitle { font-size: 17px; }
+}

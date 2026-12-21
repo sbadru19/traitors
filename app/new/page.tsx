@@ -15,12 +15,15 @@ const DRAFT_KEY = "traitors.newGame";
 
 interface Draft {
   title: string;
+  /** Who is hosting. Only the site's own game log keeps it; no guest or TV sees it. */
+  hostName: string;
   slug: string;
   slugTouched: boolean;
   names: string;
   settings: Settings;
 }
-const fresh = (): Draft => ({ title: "", slug: "", slugTouched: false, names: "", settings: { ...DEFAULT_SETTINGS } });
+/** A new draft starts with guests signing themselves in from the TV. The host can still choose to list the names. */
+const fresh = (): Draft => ({ title: "", hostName: "", slug: "", slugTouched: false, names: "", settings: { ...DEFAULT_SETTINGS, selfJoin: true } });
 
 const splitNames = (t: string) =>
   t
@@ -50,7 +53,11 @@ export default function NewGame() {
       const raw = window.localStorage.getItem(DRAFT_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as Partial<Draft>;
-        setD({ ...fresh(), ...saved, settings: { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) } });
+        // A draft saved before the wizard asked for the host's name has none.
+        setD({
+          ...fresh(), ...saved, hostName: typeof saved.hostName === "string" ? saved.hostName : "",
+          settings: { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) },
+        });
       }
     } catch {
       /* a bad draft is just a fresh one */
@@ -82,6 +89,8 @@ export default function NewGame() {
     switch (at) {
       case "Name":
         if (!d.title.trim()) return "Give the game a name.";
+        if (!d.hostName.trim()) return "Add your name.";
+        if (d.hostName.trim().length > 40) return "Keep your name to 40 characters.";
         if (!slugOk) return "The address needs 3 to 24 letters, numbers, or hyphens.";
         return null;
       case "Players":
@@ -111,7 +120,7 @@ export default function NewGame() {
   async function create() {
     if (busy) return;
     setBusy(true);
-    const r = (await post("/api/games", { slug: d.slug, names: selfJoin ? [] : names, settings: d.settings })) as { ok: boolean; error?: string; id?: string; pin?: string };
+    const r = (await post("/api/games", { slug: d.slug, hostName: d.hostName.trim(), names: selfJoin ? [] : names, settings: d.settings })) as { ok: boolean; error?: string; id?: string; pin?: string };
     setBusy(false);
     if (!r.ok || !r.id || !r.pin) return toast(r.error ?? "That didn't work. Try again.");
     try {
@@ -218,6 +227,19 @@ export default function NewGame() {
               patch({ title, slug: d.slugTouched ? d.slug : first, settings: { ...d.settings, title } });
             }}
           />
+          <label className="lbl" htmlFor="host-name" style={{ marginTop: 16 }}>
+            Your name
+          </label>
+          <input
+            id="host-name"
+            className="field"
+            value={d.hostName}
+            maxLength={40}
+            autoComplete="name"
+            placeholder="Sameer"
+            onChange={(e) => patch({ hostName: e.target.value })}
+          />
+          <p className={s.hint}>So we know who&apos;s hosting. Guests don&apos;t see it.</p>
           <label className="lbl" htmlFor="slug" style={{ marginTop: 16 }}>
             Its address
           </label>
@@ -325,6 +347,10 @@ export default function NewGame() {
               <dd>
                 {d.title} · {origin.replace(/^https?:\/\//, "")}/{d.slug}
               </dd>
+            </div>
+            <div>
+              <dt>Host</dt>
+              <dd>{d.hostName.trim()}</dd>
             </div>
             <div>
               <dt>Players</dt>
