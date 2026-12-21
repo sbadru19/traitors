@@ -79,6 +79,15 @@ test("the wizard needs the host's name, and the game log lists the game behind i
   await expect(admin.getByLabel("Admin key")).toBeVisible();
   await admin.reload();
   await expect(admin.getByLabel("Admin key")).toBeVisible();
+
+  // The owner's private link signs in with nothing to type, and a wrong one opens nothing.
+  await admin.goto("/admin/open/not-the-key-at-all-sorry");
+  await expect(admin).toHaveURL(/\/admin$/);
+  await expect(admin.getByLabel("Admin key")).toBeVisible();
+  await admin.goto(`/admin/open/${key}`);
+  await expect(admin).toHaveURL(/\/admin$/);
+  await expect(admin.getByRole("link", { name: `/${slug}` })).toBeVisible();
+  expect(await admin.content()).not.toContain(key);
 });
 
 test("a create request from a wizard opened before the name box asks for the name plainly", async ({ playwright, baseURL }) => {
